@@ -34,7 +34,7 @@ PW_ENGINE=webkit npm run test:browser
 | `npm run test:soak` | Each example advances through 3,650 days and 50,000 further frame reads, then rewinds and replays |
 | `npm run test:browser` | Six simultaneous tabs, restart with a persistent profile, tab isolation, reset, stale handles, storage failure, Node/browser agreement and checkpoint reloads |
 | `npm run test:package` | Pack the public files, install offline in a temporary project, compile a strict TypeScript consumer and execute it in Node |
-| `npm run test:archive -- ./ordinary-hours-0.3.0-alpha.6.tgz` | Check an already packed archive and both browser filenames without rebuilding |
+| `npm run test:archive -- ./ordinary-hours-0.3.0-alpha.7.tgz` | Check an already packed archive and both browser filenames without rebuilding |
 
 `npm run test:release` builds the ES module and classic script, compares module output with source and opens the jam starter offline in Chromium. The upgrade test loads the actual alpha.1 starter on a fixed clock, swaps only the runtime, upgrades the starter, reloads it, then returns to alpha.1. It compares the visitor seed and displayed frame throughout.
 
@@ -59,6 +59,14 @@ The release planner tests cover a missing package before registration, a prerele
 - The port model counts every tick in a small world. It derives docking, departure and delayed mail delivery from accepted arrivals. The real engine jumps between events. Each generated sequence applies 12–32 commands followed by two final comparisons. Commands include rewinding, reopening the world, editing returned data and reading history.
 - The storage model tracks expected seeds separately across keys, modes, replacement handles, tab changes and cleared stores. Native browser tests also exercise transactions and real browser shutdown.
 - The log properties check that splitting a time interval preserves all events exactly once. Other properties compare progress, cooldowns, starts and finishes against the sampled state. A fixed garden fixture checks compatibility with the original release.
+
+## Town benchmark
+
+Run `npm run benchmark:town -- --check` separately on an idle machine. Set `TOWN_SIZES=100 TOWN_RUNS=9` for a focused run. The default is seven samples at each of 50, 100 and 250 residents. Use `--baseline` for the published alpha.6 measurements alone.
+
+[The benchmark](stress/town-benchmark.mjs) alternates the published package and local source, warms up each fixture, checks identical final snapshots and visit times by resident, and reports median milliseconds. It includes world creation, ten days of replay and a snapshot. Each resident attempts three outings a day. The original guard always returns true. The lookup and changing-state cases switch from full snapshots to narrow reads. The full-state control leaves the same selector in both versions. The cooldown comparison uses one rule per person in alpha.6 and a shared keyed rule in alpha.7, with one attempt per day and a two-day wait.
+
+The optional timing gate requires the 100-resident guard to run within three times the local bare replay. The ordinary suite checks full-state clone counts without timing thresholds. Generated tests compare independent resident clocks through action sequences and revision changes, and require identical alpha.6 game checkpoint bytes for unchanged rules.
 
 ## Checkpoint benchmark
 

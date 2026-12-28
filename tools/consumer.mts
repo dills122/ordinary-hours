@@ -1,6 +1,7 @@
 import { createWorld, DAY, HOUR, recurring, overnight, seasonalTransition,
   type PlanContext, type EventContext, type SignalContext, type RecurringOptions,
-  type SeasonalTransitionOptions, type Timeline, type CheckpointStatus } from 'ordinary-hours'
+  type SeasonalTransitionOptions, type Timeline, type CheckpointStatus,
+  type KeyedCooldown, type SelectionContext } from 'ordinary-hours'
 
 type State = { count: number }
 type Data = { shift: number }
@@ -40,7 +41,22 @@ const deed = extra.record('watch', { shift: 7 }, 1)
 const next = createWorld<State, {}, Data>({ seed: 's', epoch: 0, checkpoints: { ...saved, revision: '2' } })
 next.migrate<State>(extra.save(), { from: '1', migrateState: old => ({ count: old.count }) })
 if (deed.data?.shift !== 7 || next.at(1).state.count !== 1) throw new Error('Game saves')
+type Town = { people: Record<string, { home: boolean }> }
+type Guest = { who: string }
+const visits: KeyedCooldown<Guest> = { every: DAY, by: ({ data }) => data?.who ?? 'guest' }
+function eligible({ read, data }: SelectionContext<Town, Guest> & { data: Guest | null }) {
+  const home: boolean | undefined = read('people', data?.who ?? '', 'home')
+  return home === true
+}
+const town = createWorld<Town, {}, Guest>({ seed: 'town', epoch: 0,
+  initial: { people: { May: { home: true } } },
+  rules: { visit: { cooldown: visits, when: eligible } }
+})
+town.record('visit', { who: 'May' }, 0)
+if (town.events(0, 1).length !== 1) throw new Error('Keyed visit')
 if (false) {
+  // @ts-expect-error cooldown keys cannot be objects
+  visits.by = () => ({ id: 1 })
   // @ts-expect-error deed payloads must match the world
   world.record('watch', { wrong: 12 })
   // @ts-expect-error migration transforms must be synchronous

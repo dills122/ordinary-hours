@@ -38,7 +38,9 @@ export function playback(config, sample, options, checkpoint, storage, deeds) {
   }
 
   function checkTime(time) {
-    if (time < journal.base?.time) throw new RangeError('Cannot read before the migration boundary')
+    if (journal.base && Number.isSafeInteger(time) && time < journal.base.time) {
+      throw new RangeError('Cannot read before the migration boundary')
+    }
     return clock(time)
   }
 

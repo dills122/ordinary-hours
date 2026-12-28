@@ -1,4 +1,5 @@
 import { draw } from './random.js'
+import { latest, migrateStarts, restoreStarts, serializeStarts } from './cooldown.js'
 
 // Timelines without deeds or a migration still emit the alpha.2 byte format.
 const ENGINE = '0.3.0-alpha.2'
@@ -34,7 +35,8 @@ export function settings(config, options) {
   const { seed, epoch, dayLength, origin, rules, plan } = config
   portable(origin)
   const structure = [...rules].map(([type, r]) => [
-    type, r.at, r.duration, r.cooldown, r.chance, !!r.when, !!r.data, !!r.start, !!r.end
+    type, r.at, r.duration, typeof r.cooldown === 'number' ? r.cooldown : { every: r.cooldown.every },
+    r.chance, !!r.when, !!r.data, !!r.start, !!r.end
   ])
   // Code and external inputs cannot be inferred. Authors version them in revision.
   const definition = [ENGINE, key, revision, seed, epoch, dayLength, origin, !!plan, structure]
@@ -51,7 +53,7 @@ function rowOf({ state, active, lastStart, queue, nextDay }) {
   }
   // A finish carries the full event. Preserve active insertion order separately.
   return {
-    state, active: [...active.keys()], lastStart: [...lastStart], queue,
+    state, active: [...active.keys()], lastStart: serializeStarts(lastStart), queue,
     nextDay: nextDay === Infinity ? null : nextDay
   }
 }
@@ -75,11 +77,8 @@ function decodeRow(spec, time, row) {
   const expected = epoch + (Math.floor((time - epoch) / dayLength) + 1) * dayLength
   if (row.nextDay !== (spec.scheduled ? expected : null) || !Object.hasOwn(row, 'state') ||
       !Array.isArray(row.queue) || !Array.isArray(row.active) || !Array.isArray(row.lastStart)) return
-  const lastStart = new Map(row.lastStart)
-  if (lastStart.size !== row.lastStart.length) return
-  for (const [type, t] of lastStart) {
-    if (!rules.has(type) || !safe(t) || t < epoch || t > time) return
-  }
+  const lastStart = restoreStarts(row.lastStart, rules, epoch, time)
+  if (!lastStart) return
   const finishes = new Map()
   let previous = time, wasStart = false
   for (const item of row.queue) {
@@ -89,7 +88,7 @@ function decodeRow(spec, time, row) {
       if ((previous === item.time && wasStart) || !rules.has(event.type) ||
           !safe(event.start) || event.start < epoch || event.start > time ||
           event.end !== item.time || typeof event.id !== 'string' || finishes.has(event.id) ||
-          !lastStart.has(event.type) || lastStart.get(event.type) < event.start) return
+          !lastStart.has(event.type) || latest(lastStart.get(event.type)) < event.start) return
       finishes.set(event.id, event)
     } else if (!rules.has(item.type) || (item.duration !== undefined &&
                (!safe(item.duration) || item.duration < 0))) return
@@ -183,7 +182,7 @@ export function migrate(spec, input, { from, migrateState } = {}) {
   const source = {
     identity: JSON.stringify([FORMAT, ...fields.slice(1)]),
     gameIdentity: JSON.stringify(['game/1', ...fields.slice(1)]),
-    config: { ...spec.config, rules: new Set(structure.map(rule => rule[0])) },
+    config: { ...spec.config, rules: new Map(structure.map(rule => [rule[0], { cooldown: rule[3] }])) },
     scheduled: fields[8] || structure.some(rule => rule[1] !== null)
   }
   const { cursor, deeds, base } = check(source, point)
@@ -193,9 +192,7 @@ export function migrate(spec, input, { from, migrateState } = {}) {
     const type = item.finish?.type ?? item.type
     if (!rules.has(type)) throw new Error('Missing rule for unfinished event: ' + type)
   }
-  for (const type of cursor.lastStart.keys()) {
-    if (!rules.has(type)) cursor.lastStart.delete(type)
-  }
+  migrateStarts(cursor.lastStart, rules)
   const time = point.time
   cursor.nextDay = spec.scheduled ? epoch + (Math.floor((time - epoch) / dayLength) + 1) * dayLength : Infinity
   if (migrateState !== undefined) {

@@ -40,6 +40,13 @@ test('the two offline builds expose the same scheduling helpers', async () => {
     const next = api.createWorld({ ...options, checkpoints: { key: 'kit', revision: '2' } })
     next.migrate(game.save(), { from: '1' })
     assert.equal(next.at(4).active[0].data, 'hi')
+    const town = api.createWorld({ seed: 'town', epoch: 0, initial: { street: { May: true, Otto: true } },
+      rules: { visit: {
+        cooldown: { every: 4, by: ({ data }) => data },
+        when: ({ read, data }) => read('street', data)
+      } } })
+    for (const name of ['May', 'Otto', 'May']) town.record('visit', name, 1)
+    assert.equal(town.events(0, 2).length, 2)
     assert.equal(api.seasonalTransition(99, { start: 98, end: 3, period: 100, fadeIn: 2 }), .5)
   }
 })

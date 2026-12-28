@@ -49,7 +49,12 @@ function prepare(rules, dayLength) {
     const rule = { duration: 0, chance: 1, cooldown: 0, ...definition }
     if (rule.at !== undefined) rule.at = range(rule.at, name + '.at', dayLength - 1)
     rule.duration = range(rule.duration, name + '.duration')
-    integer(rule.cooldown, name + '.cooldown', 0)
+    const cd = rule.cooldown
+    if (cd && typeof cd === 'object' && !Array.isArray(cd)) {
+      const every = integer(cd.every, name + '.cooldown.every', 1)
+      if (typeof cd.by !== 'function') throw new TypeError(name + '.cooldown.by must be a function')
+      rule.cooldown = { every, by: callback(cd.by, name + '.cooldown.by') }
+    } else integer(cd, name + '.cooldown', 0)
     if (!Number.isFinite(rule.chance) || rule.chance < 0 || rule.chance > 1) {
       throw new RangeError(name + '.chance must be between 0 and 1')
     }

@@ -1,4 +1,7 @@
 import { choices, draw } from './random.js'
+import { validKey } from './cooldown.js'
+
+const unread = Symbol('unread')
 
 function sample(value, seed, id, key) {
   if (!Array.isArray(value)) return value
@@ -42,6 +45,38 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
 
   function context(time, scope) {
     return { ...clock(time), ...choices(seed, scope), state, active: structuredClone(visible(time)) }
+  }
+
+  // A selector can ask for a single field without cloning the town. Never
+  // hand out a live object, even when the requested path is an entire record.
+  function read(...path) {
+    let value = state
+    for (const key of path) {
+      if (typeof key !== 'string' && !Number.isSafeInteger(key)) throw new TypeError('Invalid state path')
+      if (value == null || !Object.hasOwn(value, key)) return undefined
+      value = value[key]
+    }
+    return value !== null && (typeof value === 'object' || typeof value === 'function')
+      ? structuredClone(value) : value
+  }
+
+  function candidate(time, id) {
+    // Keep each callback's mutable, detached snapshot. Materialize it only
+    // if the callback actually requests state or the list of active events.
+    let copy = unread, events = unread
+    return {
+      ...clock(time), ...choices(seed, ['start', id]), read,
+      get state() {
+        if (copy === unread) copy = structuredClone(state)
+        return copy
+      },
+      set state(value) { copy = value },
+      get active() {
+        if (events === unread) events = structuredClone(visible(time))
+        return events
+      },
+      set active(value) { events = value }
+    }
   }
 
   function scheduler(time, minDelay) {
@@ -104,21 +139,36 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
       counts.set(type, index + 1)
       id = time + '/' + index + '/' + type
     }
-    if (lastStart.has(type) && time - lastStart.get(type) < rule.cooldown) return
+    const cooldown = rule.cooldown
+    const previous = lastStart.get(type)
+    const keyed = typeof cooldown === 'object'
+    if (!keyed && previous !== undefined && time - previous < cooldown) return
     if (rule.chance < 1 && draw(seed, id, 'chance') >= rule.chance) return
     // Only accepted start/end hooks and the planner can write to living state.
-    const candidate = () => ({ ...context(time, ['start', id]), state: structuredClone(state) })
     if (data === undefined) {
-      data = rule.data ? structuredClone(rule.data(candidate())) : null
+      data = rule.data ? structuredClone(rule.data(candidate(time, id))) : null
+    }
+    let key
+    if (keyed) {
+      key = cooldown.by({ type, time, data: structuredClone(data) })
+      if (!validKey(key)) throw new TypeError(type + '.cooldown.by must return a nonempty string or safe integer')
+      const at = previous?.keys.get(key)
+      if (at !== undefined && time - at < cooldown.every) return
     }
     if (rule.when) {
-      const allowed = rule.when({ ...candidate(), data: structuredClone(data) })
+      const ctx = candidate(time, id)
+      ctx.data = structuredClone(data)
+      const allowed = rule.when(ctx)
       if (typeof allowed !== 'boolean') throw new TypeError(type + '.when must return a boolean')
       if (!allowed) return
     }
     const duration = override ?? sample(rule.duration, seed, id, 'duration')
     const event = { id, type, start: time, end: time + duration, data }
-    lastStart.set(type, time)
+    if (keyed) {
+      const keys = previous?.keys ?? new Map()
+      keys.set(key, time)
+      lastStart.set(type, { latest: time, keys })
+    } else lastStart.set(type, time)
     rule.start?.({ ...context(time, ['start', id]), event: structuredClone(event),
       after: scheduler(time, 1), cancel, end: target => end(target, time) })
     if (duration > 0) {
