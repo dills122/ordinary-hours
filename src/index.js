@@ -65,6 +65,11 @@ export function createWorld(options) {
   return build(options)
 }
 
+function timeSource(clock) {
+  const read = callback(clock, 'clock')
+  return read ? () => integer(read(), 'clock time') : () => Date.now()
+}
+
 export async function openWorld(options) {
   if (typeof window === 'undefined') throw new Error('openWorld requires a browser window')
   const { backstory = 0, dayLength = DAY } = options
@@ -74,17 +79,20 @@ export async function openWorld(options) {
   if (options.seed !== undefined && (typeof options.seed !== 'string' || !options.seed.length)) {
     throw new TypeError('A seed string is required')
   }
+  const now = timeSource(options.clock)
   const visit = options.seed === undefined ? await openSeed(checkpoints.key) : null
   const seed = visit?.seed ?? options.seed
   const storage = persistence(checkpoints.key, seed, visit?.mode !== 'memory')
-  const epoch = options.epoch === undefined ? await storage.firstVisit(backstory) : options.epoch
-  return build({ ...options, checkpoints, seed, epoch }, storage)
+  const epoch = options.epoch === undefined
+    ? await storage.firstVisit(integer(now() - backstory, 'epoch'))
+    : options.epoch
+  return build({ ...options, checkpoints, seed, epoch }, storage, now)
 }
 
 function build({
   seed = freshSeed(), epoch, dayLength = DAY, initial = {}, rules = {}, plan, signals, maxSteps = 250_000,
-  checkpoints, checkpoint
-}, storage) {
+  checkpoints, checkpoint, clock: source
+}, storage, now = timeSource(source)) {
   if (typeof seed !== 'string' || !seed.length) throw new TypeError('A seed string is required')
   integer(epoch, 'epoch')
   integer(dayLength, 'dayLength', 1)
@@ -109,6 +117,6 @@ function build({
     return { time, day: Math.floor(elapsed / dayLength), dayProgress: phase(dayLength), phase, drift }
   }
 
-  const config = { seed, epoch, origin, dayLength, clock, rules: definitions, plan: planner, maxSteps }
+  const config = { seed, epoch, origin, dayLength, clock, now, rules: definitions, plan: planner, maxSteps }
   return playback(config, sample, checkpoints, checkpoint, storage)
 }

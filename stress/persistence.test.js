@@ -19,6 +19,24 @@ const options = {
 }
 const open = extra => engine.openWorld({ ...options, ...extra })
 
+test('openWorld uses game time for first visit, reload and implicit reads only', async t => {
+  setup(t)
+  let time = 25
+  const config = { epoch: undefined, backstory: 5, clock: () => time }
+  const first = await open(config)
+  assert.equal(first.epoch, 20)
+  assert.equal(first.at().time, 25)
+  assert.ok(await first.flush())
+  time = 105
+  const again = await open(config)
+  assert.equal(again.epoch, 20)
+  assert.deepEqual((await again.atAsync()), first.at(105))
+  assert.equal(again.next('lay', { within: 20 }).start, 120)
+  assert.equal(again.save().time, 105)
+  const explicit = await open({ clock: () => { throw Error('paused') } })
+  assert.equal(explicit.at(0).time, 0)
+})
+
 test('failed automatic serialization never publishes a partial async save', async t => {
   setup(t)
   const w = await open({ plan({ state, day }) { if (day > 0) state.extra = new Set() } })

@@ -100,7 +100,7 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
     })
   }
 
-  function advance(until, record, slice) {
+  function advance(until, record, slice, findType) {
     let steps = 0
     while (true) {
       const next = queue[0]
@@ -117,7 +117,10 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
         beginDay(time)
       } else {
         const event = start(queue.shift())
-        if (event) record?.(event)
+        if (event) {
+          if (event.type === findType) return { done: true, steps, time, event }
+          record?.(event)
+        }
       }
     }
   }

@@ -96,13 +96,39 @@ function decode(spec, point) {
   return { state: row.state, lastStart, active, queue: row.queue, nextDay: row.nextDay ?? Infinity }
 }
 
-// Persist only complete, detached records. Ignore damaged or incompatible cache entries.
-export function accept(spec, input) {
+// Identity is an ordered tuple written by settings(). Explain only the first
+// mismatch. Never expose the saved seed or return a mutable decoded cursor.
+function mismatch(spec, identity) {
+  const saved = JSON.parse(identity)
+  if (!Array.isArray(saved) || saved.length < 7) return 'invalid'
+  const expected = JSON.parse(spec.identity)
+  const fields = ['format', 'format', 'key', 'revision', 'seed', 'epoch', 'dayLength']
+  return fields.find((_, i) => saved[i] !== expected[i]) ?? 'definition'
+}
+
+// Both inspection and restoration validate the same detached record. Only
+// restore() puts it into the cache. Ignore invalid data on automatic loads.
+function check(spec, input) {
   try {
     const { time, identity, data, checksum } = input
+    if (typeof identity !== 'string' || typeof data !== 'string' ||
+        !safe(time) || typeof checksum !== 'number') return { reason: 'invalid' }
+    if (identity !== spec.identity) return { reason: mismatch(spec, identity) }
     const point = Object.freeze({ time, identity, data, checksum })
-    if (decode(spec, point)) return point
+    if (decode(spec, point)) return { point }
+    if (checksum !== draw(identity, time, data)) return { reason: 'checksum' }
   } catch { /* unreadable checkpoint */ }
+  return { reason: 'invalid' }
+}
+
+export function accept(spec, input) {
+  return check(spec, input).point
+}
+
+export function inspect(spec, input) {
+  if (!spec) return { ok: false, reason: 'disabled' }
+  const { reason } = check(spec, input)
+  return reason ? { ok: false, reason } : { ok: true }
 }
 
 export function remember(points, point, keep) {

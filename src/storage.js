@@ -51,8 +51,7 @@ export function persistence(key, seed, available) {
   const id = JSON.stringify([key, seed])
   return {
     get mode() { return mode },
-    async firstVisit(backstory) {
-      const now = Date.now() - backstory
+    async firstVisit(now) {
       const time = await attempt(['first', key, seed], stored => Number.isSafeInteger(stored) ? stored : now)
       if (time !== undefined) return time
       if (!firstVisits.has(id)) firstVisits.set(id, now)
