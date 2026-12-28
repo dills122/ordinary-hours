@@ -2,7 +2,7 @@ import { accept, remember } from './checkpoint.js'
 
 // Keep the existing seed database and its schema untouched. Each operation
 // closes its connection. Read, merge and write in one transaction across tabs.
-function transaction(key, update) {
+export function transaction(key, update) {
   return new Promise((resolve, reject) => {
     const request = window.indexedDB.open('living-timeline:checkpoints:v1', 1)
     request.onupgradeneeded = () => request.result.createObjectStore('worlds')

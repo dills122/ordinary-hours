@@ -1,5 +1,6 @@
 import { draw } from './random.js'
 
+// Alpha.3 preserves the alpha.2 world format and deterministic playback.
 const ENGINE = '0.3.0-alpha.2'
 const FORMAT = 1
 const safe = Number.isSafeInteger

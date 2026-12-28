@@ -13,7 +13,7 @@ Tested against [Open All Night at be295bf](https://github.com/dills122/open-all-
 
 The trial led to `after(type, delay, data, duration)` in the public API. A visitor staying for 20 minutes and a visitor staying for an hour can use one rule.
 
-The alpha.2 trial keeps checkpoints disabled. The café builds its story and receipts in the host as the calendar advances. Resuming only the calendar would skip the callbacks that create those records. A future adapter would need to restore the town and calendar together.
+This patch preserves the original alpha.2 comparison fixture. It keeps checkpoints disabled because resuming only the calendar would skip the callbacks that build the café's story. Alpha.3 adds [a bounded history for host simulations](../../README.md#keep-a-bounded-history-for-a-host-simulation) that saves the model alongside recent days. The fixture targets the original commit linked above.
 
 ## Comparison
 

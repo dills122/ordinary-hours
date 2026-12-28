@@ -1,6 +1,6 @@
 {
   "name": "living-timeline",
-  "version": "0.3.0-alpha.2",
+  "version": "0.3.0-alpha.3",
   "description": "Deterministic world timelines for living artwork",
   "type": "module",
   "types": "./src/index.d.ts",

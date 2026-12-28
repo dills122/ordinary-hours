@@ -123,3 +123,35 @@ export type OpenWorldOptions<S, Signals, D = unknown> =
 export function openWorld<S extends object = {}, Signals extends object = {}, D = unknown>(
   options: OpenWorldOptions<S, Signals, D>
 ): Promise<Timeline<S, Signals, D>>
+
+/** Structured-clone data, not a JSON world checkpoint. */
+export interface HistoryCheckpoint<S, R> {
+  readonly identity: string
+  readonly day: number
+  readonly first: number
+  readonly state: S
+  readonly records: R[]
+}
+export interface HistoryOptions<S extends object, R> {
+  key: string
+  seed: string
+  revision: string
+  start?: number
+  keep?: number
+  maxSteps?: number
+  initial(): S
+  step(state: S, day: number): R
+  /** Validate saved data and reinstate any prototype lost during cloning. */
+  hydrate?(state: S, day: number, records: R[]): S
+}
+export interface DayHistory<S, R> {
+  readonly state: Readonly<S>
+  readonly day: number | null
+  readonly size: number
+  at(day: number): Readonly<R>
+  save(): HistoryCheckpoint<S, R>
+  restore(point: unknown): boolean
+  load(through?: number): Promise<boolean>
+  flush(): Promise<boolean>
+}
+export function createHistory<S extends object, R>(options: HistoryOptions<S, R>): DayHistory<S, R>

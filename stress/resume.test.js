@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { createWorld as previous } from 'living-timeline-alpha1'
-import { createWorld } from '../src/index.js'
+import { createWorld, createHistory } from '../src/index.js'
 import { check, names } from './check.js'
 
 const checkpoints = { key: 'test/island', revision: '1', keep: 4 }
@@ -39,7 +39,7 @@ function definitions({ seed, epoch, duration, cooldown, weight, hour, wait }) {
   }
 }
 
-test('alpha.1 tarball and alpha.2 default API agree on snapshots, events and errors', () => {
+test('alpha.1 tarball and current default API agree on snapshots, events and errors', () => {
   check(fc.property(input, fc.array(fc.nat(100), { minLength: 2, maxLength: 9 }), (args, times) => {
     const options = definitions(args)
     const a = previous(options), b = createWorld(options)
@@ -91,4 +91,34 @@ test('malformed checkpoint input has no effect on a live world', () => {
     assert.equal(w.restore({ ...cp, identity: cp.identity + ' ' }), false)
     assert.deepEqual(w.at(offset + 5), previous(options).at(offset + 5))
   }))
+})
+
+
+test('random host histories match full replay through eviction, restore and earlier reads', () => {
+  check(fc.property(fc.integer({ min: 1, max: 12 }), fc.array(fc.nat(100), { minLength: 10, maxLength: 60 }),
+    (keep, visits) => {
+      const opts = { key: 'dock', revision: '1', seed: 'tide', keep,
+        initial: () => ({ n: 0, log: new Map() }),
+        step(s, d) {
+          s.n += d
+          const row = { day: d, count: s.n }
+          s.log.set('latest', row)
+          return row
+        } }
+      let h = createHistory(opts), last = -1
+      for (const day of visits) {
+        last = Math.max(last, day)
+        assert.deepEqual(h.at(day), { day, count: day * (day + 1) / 2 })
+        assert.equal(h.state.n, last * (last + 1) / 2)
+        assert.equal(h.day, last)
+        assert.equal(h.size, Math.min(keep, last + 1))
+        if (day % 5 === 0) {
+          const saved = h.save()
+          h = createHistory(opts)
+          assert.equal(h.restore(saved), true)
+          assert.equal(h.state.log.get('latest'), h.at(last))
+          saved.state.log.clear()
+        }
+      }
+    }))
 })
