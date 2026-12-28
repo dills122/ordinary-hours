@@ -4,13 +4,15 @@
 
 Pass a seed, a starting time and a few rules. Jump to any later instant, rewind or reload and get the same picture. The engine has no runtime dependencies. It runs in modern browsers and Node 20.11+.
 
-## Try the alpha.4 candidate
+## Install the alpha.4 prerelease
 
-Ordinary Hours was previously called Living Timeline. Install the local candidate below. The npm prerelease channel will be `ordinary-hours@next`.
+Ordinary Hours was previously called Living Timeline. Pin this version for a jam entry, or install `ordinary-hours@next` to try the newest prerelease.
 
 ```sh
-npm install ./ordinary-hours-0.3.0-alpha.4.tgz
+npm install --save-exact ordinary-hours@0.3.0-alpha.4
 ```
+
+The [offline jam kit](https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.4/ordinary-hours-jam-kit-v0.3.0-alpha.4.zip) works without npm. Unzip it, open `index.html` and edit `world.js`.
 
 Use ES modules in Node or a bundler. This shop closes at 21:00, stays closed across midnight and reopens at 07:00.
 
@@ -40,7 +42,7 @@ npm install https://github.com/dills122/living-timeline/releases/download/v0.3.0
 
 **Already in the jam?** Stay pinned to your current kit until you need a helper. Alpha.4 preserves the synchronous API, seed keys, event IDs, random draws, alpha.2 world checkpoints and alpha.3 host histories. To test a runtime upgrade, keep your own `world.js`, seed, epoch, day length and rules. Swap just the script or package.
 
-The new kit includes both filename sets. Load one classic script. Both `OrdinaryHours` and `LivingTimeline` point to the same API. Keep your existing site origin and storage keys. For npm projects, update imports to `ordinary-hours` or, after the npm release, keep old imports with `npm install living-timeline@npm:ordinary-hours@0.3.0-alpha.4`.
+The new kit includes both filename sets. Load one classic script. Both `OrdinaryHours` and `LivingTimeline` point to the same API. Keep your existing site origin and storage keys. For npm projects, update imports to `ordinary-hours` or keep old imports with `npm install --save-exact living-timeline@npm:ordinary-hours@0.3.0-alpha.4`.
 
 ## Try the source
 
