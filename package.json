@@ -41,6 +41,7 @@
     "build": "node tools/build.mjs",
     "prepack": "npm run build",
     "test:package": "npm run build && node tools/check-package.mjs",
+    "test:archive": "node tools/check-package.mjs",
     "test:release": "npm run build && node --test stress/release.test.js",
     "benchmark": "npm run build && node stress/benchmark.mjs"
   },
