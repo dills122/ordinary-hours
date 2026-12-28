@@ -1,0 +1,210 @@
+name: Release Ordinary Hours
+on:
+  push:
+    tags: ['v*']
+  # A manual run checks the current package without creating a tag or publishing.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ordinary-hours-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'dills122/living-timeline' && !github.event.deleted
+    uses: ./.github/workflows/checks.yml
+
+  prepare:
+    if: github.repository == 'dills122/living-timeline' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      filename: ${{ steps.package.outputs.filename }}
+      channel: ${{ steps.package.outputs.channel }}
+      publish: ${{ steps.package.outputs.publish }}
+      sha256: ${{ steps.package.outputs.sha256 }}
+      integrity: ${{ steps.package.outputs.integrity }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require the current main commit
+        run: |
+          main=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          test "$(git rev-parse HEAD)" = "$main" || { echo 'Release from the tip of main.'; exit 1; }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm install --global --ignore-scripts --no-fund --no-audit npm@11.21.3
+      - run: npm ci
+      - run: npm run build
+      - name: Check version, release notes and registry integrity
+        id: package
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            tag="v$(node -p 'require("./package.json").version')"
+          fi
+          mkdir "$RUNNER_TEMP/release"
+          npm pack --ignore-scripts --json --pack-destination "$RUNNER_TEMP/release" > "$RUNNER_TEMP/pack.json"
+          node tools/release.mjs "$RUNNER_TEMP/pack.json" "$tag" "$RUNNER_TEMP/release"
+      - name: Install and compile the exact archive in a clean project
+        env:
+          ARCHIVE: ${{ steps.package.outputs.filename }}
+        run: npm run test:archive -- "$RUNNER_TEMP/release/$ARCHIVE"
+      - name: Build the offline kit from the tested archive
+        env:
+          ARCHIVE: ${{ steps.package.outputs.filename }}
+          TZ: UTC
+        run: |
+          cd "$RUNNER_TEMP/release"
+          tar -xzf "$ARCHIVE" package/dist
+          version=${ARCHIVE#ordinary-hours-}
+          kit="ordinary-hours-jam-kit-v${version%.tgz}.zip"
+          (cd package/dist && zip -X -q "../../$kit" LICENSE index.html ./*.js ./*.d.ts)
+          cp package/dist/ordinary-hours.* .
+          sha256sum "$ARCHIVE" "$kit" ordinary-hours.* > SHA256SUMS
+          unzip -tq "$kit"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: ordinary-hours-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/release/*.tgz
+            ${{ runner.temp }}/release/*.zip
+            ${{ runner.temp }}/release/ordinary-hours.*
+            ${{ runner.temp }}/release/SHA256SUMS
+            ${{ runner.temp }}/release/notes.md
+          if-no-files-found: error
+          retention-days: 7
+
+  rehearse:
+    if: github.event_name == 'workflow_dispatch'
+    needs: [verify, prepare]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact }}
+          merge-multiple: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check the artifact without publish permissions
+        env:
+          ARCHIVE: ${{ needs.prepare.outputs.filename }}
+          SHA256: ${{ needs.prepare.outputs.sha256 }}
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
+          NEW_VERSION: ${{ needs.prepare.outputs.publish }}
+        run: |
+          printf '%s  %s\n' "$SHA256" "$ARCHIVE" | sha256sum --check -
+          sha256sum --check SHA256SUMS
+          test -s notes.md
+          if [[ "$NEW_VERSION" == true ]]; then
+            npm publish "./$ARCHIVE" --dry-run --ignore-scripts --access public --tag "$CHANNEL" --registry=https://registry.npmjs.org/
+          else
+            echo "This exact version is already published. No upload needed."
+          fi
+
+  publish-npm:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [verify, prepare]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact }}
+          merge-multiple: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Publish the tested archive with npm trusted publishing
+        if: needs.prepare.outputs.publish == 'true'
+        env:
+          ARCHIVE: ${{ needs.prepare.outputs.filename }}
+          SHA256: ${{ needs.prepare.outputs.sha256 }}
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
+        run: |
+          printf '%s  %s\n' "$SHA256" "$ARCHIVE" | sha256sum --check -
+          main=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)
+          test "$GITHUB_SHA" = "$main" || { echo 'main moved during checks.'; exit 1; }
+          npm publish "./$ARCHIVE" --ignore-scripts --access public --tag "$CHANNEL" --registry=https://registry.npmjs.org/
+
+  # npm can take several minutes to list a new version. Keep retries read-only.
+  confirm-npm:
+    needs: [prepare, publish-npm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Confirm the registry serves the tested version
+        env:
+          EXPECTED: ${{ needs.prepare.outputs.integrity }}
+        run: |
+          package="ordinary-hours@${GITHUB_REF_NAME#v}"
+          deadline=$((SECONDS + 480))
+          while (( SECONDS < deadline )); do
+            if actual=$(npm view "$package" dist.integrity --silent --prefer-online --fetch-timeout=10000 --fetch-retries=0 --registry=https://registry.npmjs.org/) && [[ -n "$actual" ]]; then
+              if [[ "$actual" == "$EXPECTED" ]]; then
+                echo "Confirmed $package matches the tested archive."
+                exit 0
+              fi
+              echo "::error::The integrity of $package differs from the tested archive."
+              exit 1
+            fi
+            echo "Waiting for npm to list $package."
+            sleep 15
+          done
+          echo "::error::Could not confirm $package on npm. Re-run failed jobs once the version is visible."
+          exit 1
+
+  github-release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [prepare, confirm-npm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact }}
+          merge-multiple: true
+      - name: Attach the same archive and changelog entry to the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ARCHIVE: ${{ needs.prepare.outputs.filename }}
+          SHA256: ${{ needs.prepare.outputs.sha256 }}
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
+        run: |
+          printf '%s  %s\n' "$SHA256" "$ARCHIVE" | sha256sum --check -
+          sha256sum --check SHA256SUMS
+          files=("$ARCHIVE" ordinary-hours-jam-kit-*.zip ordinary-hours.* SHA256SUMS)
+          if gh release view "$GITHUB_REF_NAME" --json assets,isDraft > existing.json; then
+            for file in "${files[@]}"; do
+              hash=$(sha256sum "$file" | cut -d' ' -f1)
+              jq -e --arg name "$file" --arg digest "sha256:$hash" \
+                '.isDraft == false and any(.assets[]; .name == $name and .digest == $digest)' existing.json
+            done
+            exit 0
+          fi
+          flags=(--latest)
+          if [[ "$CHANNEL" == next ]]; then flags=(--prerelease --latest=false); fi
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag \
+            --title "Ordinary Hours $GITHUB_REF_NAME" --notes-file notes.md "${flags[@]}"

@@ -34,6 +34,7 @@ PW_ENGINE=webkit npm run test:browser
 | `npm run test:soak` | Each example advances through 3,650 days and 50,000 further frame reads, then rewinds and replays |
 | `npm run test:browser` | Six simultaneous tabs, restart with a persistent profile, tab isolation, reset, stale handles, storage failure, Node/browser agreement and checkpoint reloads |
 | `npm run test:package` | Pack the public files, install offline in a temporary project, compile a strict TypeScript consumer and execute it in Node |
+| `npm run test:archive -- ./ordinary-hours-0.3.0-alpha.4.tgz` | Check an already packed archive and both browser filenames without rebuilding |
 
 `npm run test:release` builds the ES module and classic script, compares module output with source and opens the jam starter offline in Chromium. The upgrade test loads the actual alpha.1 starter on a fixed clock, swaps only the runtime, upgrades the starter, reloads it, then returns to alpha.1. It compares the visitor seed and displayed frame throughout.
 
@@ -48,6 +49,8 @@ A failing property prints a seed, path and minimized example. Rerun only that te
 ```sh
 FC_SEED=123 FC_PATH='0:2:1' node --test --test-name-pattern='model-based playback' stress/machine.test.js
 ```
+
+The release planner tests cover a missing package before registration, a prerelease without a stable tag, a mismatched version or changelog entry, duplicate publications with matching and mismatched digests, and the stable release channel. To check the GitHub Actions files locally with actionlint installed, run `actionlint .github/workflows/*.yml`. Follow the [release instructions](https://github.com/dills122/living-timeline/blob/main/RELEASING.md) for an end-to-end rehearsal.
 
 ## What the comparisons mean
 
