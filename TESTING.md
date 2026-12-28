@@ -1,16 +1,16 @@
-# Living Timeline 0.3.0-alpha.1 · Test guide
+# Living Timeline 0.3.0-alpha.2 · Test guide
 
 ## Readiness for a jam
 
 The engine fits pieces that can reconstruct their world from a clock, seed and deterministic rules. We verified two original examples and a more demanding port simulation. The design assumes small event queues and compact state. Measure each new piece at its furthest intended date, especially if its rules create thousands of events per day.
 
-The runtime has zero package dependencies. Development tests use fast-check, fake-indexeddb and Playwright. The full suite runs locally. Browser tests intercept a local test origin and create disposable profiles.
+The runtime has zero package dependencies. Development tests use fast-check, fake-indexeddb, Playwright and the published alpha.1 tarball pinned in the lockfile. The full suite runs locally. Browser tests intercept a local test origin and create disposable profiles.
 
 The [café integration](integrations/open-all-night/README.md) compares both timeline data and rendered frames against an independent checkout of the original piece.
 
 ## Reproduce the checks
 
-Use Node 20.11+ and npm. `npm test` runs the 36 basic tests without installing anything. For the larger suites, run these commands inside the extracted folder.
+Use Node 20.11+ and npm. `npm test` runs the core tests without installing anything. For the larger suites, run these commands inside a source checkout.
 
 ```sh
 npm ci
@@ -28,13 +28,13 @@ PW_ENGINE=webkit npm run test:browser
 
 | Command | What it checks |
 | --- | --- |
-| `npm test` | Time boundaries, deterministic replay, instance isolation, scene examples, malformed input and seed compatibility |
-| `npm run test:generated` | Eleven properties with 300 generated cases each by default. Includes two state machines, malformed inputs, interpolation, arbitrary time jumps and log partitions |
-| `npm run test:storage` | Concurrent fallback calls, failed writes, schema conflicts and unavailable session storage |
+| `npm test` | Time boundaries, deterministic replay, instance isolation, scene examples, malformed input, portable checkpoints, cancellation and step limits |
+| `npm run test:generated` | Fourteen properties with 300 generated cases each by default. Includes state machines, malformed inputs, interpolation, arbitrary time jumps, log partitions, alpha.1 comparisons and checkpoint round trips |
+| `npm run test:storage` | Concurrent fallback calls, failed writes, schema conflicts, unavailable storage, first visits, damaged records, out-of-order writes, retention and revision changes |
 | `npm run test:soak` | Each example advances through 3,650 days and 50,000 further frame reads, then rewinds and replays |
-| `npm run test:browser` | Six simultaneous tabs, restart with a persistent profile, tab isolation, reset, stale handles, storage failure and Node/browser agreement |
+| `npm run test:browser` | Six simultaneous tabs, restart with a persistent profile, tab isolation, reset, stale handles, storage failure, Node/browser agreement and checkpoint reloads |
 
-`npm run test:release` also builds the ES module and classic script, compares module output with source and opens the jam starter offline in Chromium.
+`npm run test:release` builds the ES module and classic script, compares module output with source and opens the jam starter offline in Chromium. The upgrade test loads the actual alpha.1 starter on a fixed clock, swaps only the runtime, upgrades the starter, reloads it, then returns to alpha.1. It compares the visitor seed and displayed frame throughout.
 
 For the larger deterministic run, set `FC_RUNS` to the number of cases **per property** and choose the random input generator's seed. This is independent of the painting's seed.
 
@@ -54,10 +54,12 @@ FC_SEED=123 FC_PATH='0:2:1' node --test --test-name-pattern='model-based playbac
 - The storage model tracks expected seeds separately across keys, modes, replacement handles, tab changes and cleared stores. Native browser tests also exercise transactions and real browser shutdown.
 - The log properties check that splitting a time interval preserves all events exactly once. Other properties compare progress, cooldowns, starts and finishes against the sampled state. A fixed garden fixture checks compatibility with the original release.
 
-## Findings addressed in this release
+## Checkpoint benchmark
 
-Selection callbacks used to receive live state. A rejected candidate could leave a lasting change. Selection and continuous signal callbacks now receive copies. Invalid rules, non-boolean conditions and asynchronous hooks fail explicitly.
+Run `npm run benchmark` separately on an idle machine. [The fixture](stress/benchmark.mjs) uses a fixed seed, a daily plan and 24 twenty-minute events per simulated day. The target is 21,900 simulated days plus ten minutes from the epoch, equivalent to a year at 60× with one event in progress. The default 250,000-step limit rejects full replay. A raised, finite limit in alpha.1 produces the reference snapshot.
 
-A first draft using local storage and Web Locks returned different first seeds to concurrent tabs in Firefox and WebKit. Persistent mode now uses a single IndexedDB read/write transaction for initial selection and a conditional transaction for reset.
+Chromium first loads 21,890 days plus ten minutes from scratch, in batches of 4,096 steps. After a successful save it reloads the page 30 times. Each measured visit opens IndexedDB, restores the same checkpoint ten days behind and computes the target snapshot. The benchmark checks every result against alpha.1 and requires a 95th percentile below 100 ms. Page navigation, drawing and waiting for writes are outside the measured interval. The first visit is timed separately.
+
+The generated restart tests compare checkpoints after JSON serialization to the alpha.1 reference across ties, active events, cooldowns, pending deliveries, rewinds and log queries. Invalid records and input mutation must leave the original history intact.
 
 These are functional tests of generated data and browser persistence. They cannot predict graphics performance, guarantee storage retention or establish that unlimited histories will replay within a frame. The 250,000-step default guard remains in place. Time and memory also depend on author-supplied callbacks.

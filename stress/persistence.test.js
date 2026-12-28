@@ -1,0 +1,168 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
+import * as engine from '../src/index.js'
+
+function setup(t) {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  globalThis.window = { indexedDB: new IDBFactory() }
+  t.after(() => {
+    if (before) Object.defineProperty(globalThis, 'window', before)
+    else delete globalThis.window
+  })
+}
+const options = {
+  seed: 'river', epoch: 0, dayLength: 100,
+  checkpoints: { key: 'fish', revision: 'v1', keep: 3, interval: 100 },
+  initial: { eggs: 0 },
+  rules: { lay: { at: 0, duration: 141, start({ state }) { state.eggs++ } } }
+}
+const open = extra => engine.openWorld({ ...options, ...extra })
+
+test('failed automatic serialization never publishes a partial async save', async t => {
+  setup(t)
+  const w = await open({ plan({ state, day }) { if (day > 0) state.extra = new Set() } })
+  const initial = w.at(0)
+  await assert.rejects(w.atAsync(101), /JSON/)
+  assert.equal(w.save().time, 0)
+  assert.deepEqual(w.at(0), initial)
+  assert.equal(await w.flush(), true)
+})
+
+test('a bad option cannot silently set the epoch of a later first visit', async t => {
+  setup(t)
+  const invalid = { ...options.checkpoints, keep: 0 }
+  await assert.rejects(open({ epoch: undefined, backstory: 1000000, checkpoints: invalid }), /positive/)
+  const before = Date.now()
+  const w = await open({ epoch: undefined })
+  assert.ok(w.epoch >= before)
+  await assert.rejects(open({ backstory: 0 }), /epoch or backstory/)
+  await assert.rejects(open({ seed: '' }), /seed string/)
+  await assert.rejects(open({ checkpoints: undefined }), /key/)
+  await assert.rejects(open({ epoch: undefined, backstory: -1 }), /backstory/)
+})
+
+test('a blocked checkpoint database falls back immediately and closes a late connection', async t => {
+  setup(t)
+  let closed = false
+  const request = { result: { close() { closed = true } } }
+  window.indexedDB = { open() {
+    queueMicrotask(() => request.onblocked())
+    return request
+  } }
+  const a = await open({ epoch: undefined, seed: 'blocked' })
+  assert.equal(a.persistence, 'memory')
+  request.onsuccess()
+  assert.equal(closed, true)
+  const b = await open({ epoch: undefined, seed: 'blocked', backstory: 1000 })
+  assert.equal(b.epoch, a.epoch)
+  a.at(a.epoch)
+  assert.equal(await a.flush(), false)
+})
+
+test('an unexpected checkpoint schema leaves the original seed database intact', async t => {
+  setup(t)
+  const original = await engine.openSeed('fish')
+  await new Promise((resolve, reject) => {
+    const request = window.indexedDB.open('living-timeline:checkpoints:v1', 1)
+    request.onupgradeneeded = () => request.result.createObjectStore('other')
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => { request.result.close(); resolve() }
+  })
+  const world = await open({ seed: undefined })
+  assert.equal(world.persistence, 'memory')
+  assert.equal(world.seed, original.seed)
+  assert.equal((await engine.openSeed('fish')).seed, original.seed)
+})
+
+test('persistent first visits establish one epoch per seed even with multiple tabs', async t => {
+  setup(t)
+  const personal = { seed: undefined, epoch: undefined, backstory: 500 }
+  const start = Date.now()
+  const [a,b] = await Promise.all([open(personal), open(personal)])
+  assert.equal(a.persistence, 'indexeddb')
+  assert.equal(a.seed, b.seed)
+  assert.equal(a.epoch, b.epoch)
+  assert.ok(a.epoch >= start - 500 && a.epoch <= Date.now() - 500)
+  const handle = await engine.openSeed('fish')
+  assert.equal(handle.seed, a.seed)
+  await handle.clear()
+  assert.notEqual((await open(personal)).seed, a.seed)
+})
+
+test('a late write from an older tab cannot replace newer checkpoints', async t => {
+  setup(t)
+  const a = await open(), b = await open()
+  const snapshot = a.at(10000)
+  assert.equal(await a.flush(), true)
+  b.at(300)
+  await b.flush()
+  const c = await open({ maxSteps: 5 })
+  assert.deepEqual(c.at(10000), snapshot)
+  assert.deepEqual(c.at(305), b.at(305))
+  assert.deepEqual(c.at(10020), a.at(10020))
+  assert.deepEqual(c.events(10001, 10101), a.events(10001, 10101))
+  await c.flush()
+})
+
+test('flush persists an exact bundled checkpoint for subsequent visits without the bundle', async t => {
+  setup(t)
+  const builder = engine.createWorld(options)
+  const frame = builder.at(10000)
+  const first = await open({ checkpoint: builder.save(), maxSteps: 2 })
+  assert.deepEqual(first.at(frame.time), frame)
+  assert.equal(await first.flush(), true)
+  const second = await open({ maxSteps: 2 })
+  assert.deepEqual(second.at(frame.time), frame)
+})
+
+test('old cache entries are evicted and revisions and changed initial state do not mix', async t => {
+  setup(t)
+  const a = await open()
+  for (const t of [500, 900, 1000, 2000]) a.at(t)
+  await a.flush()
+  const b = await open({ maxSteps: 3 })
+  assert.throws(() => b.at(500), /maxSteps/)
+  assert.equal(b.at(910).state.eggs, 10)
+  for (const change of [{ seed: 'other' }, { epoch: 20 }, { initial: { eggs: 200 } },
+    { checkpoints: { ...options.checkpoints, revision: 'v2' } }]) {
+    const c = await open({ ...change, maxSteps: 3 })
+    assert.throws(() => c.at(2000), /maxSteps/)
+  }
+})
+
+test('broken persistence falls back to a playable world with memory checkpoints', async t => {
+  setup(t)
+  t.mock.method(IDBObjectStore.prototype, 'put', () => { throw Error('storage full') })
+  const w = await open()
+  w.at(1020)
+  assert.equal(await w.flush(), false)
+  assert.equal(w.persistence, 'memory')
+  assert.deepEqual(w.at(1100), engine.createWorld(options).at(1100))
+  Object.defineProperty(window, 'indexedDB', { get() { throw Error('denied') } })
+  const fallback = await open()
+  assert.equal(fallback.persistence, 'memory')
+  assert.deepEqual(fallback.at(1500), engine.createWorld(options).at(1500))
+})
+
+test('damaged records are skipped and replaced on a subsequent successful read', async t => {
+  setup(t)
+  const a = await open()
+  const broken = a.save.bind(a)
+  a.at(300)
+  await a.flush()
+  const point = { ...broken(), data: 'garbage' }
+  await a.flush()
+  const put = IDBObjectStore.prototype.put
+  const mock = t.mock.method(IDBObjectStore.prototype, 'put', function (_, key) {
+    return put.call(this, [point], key)
+  })
+  a.at(1500)
+  await a.flush()
+  mock.mock.restore()
+  const w = await open()
+  const clean = engine.createWorld(options).at(1620)
+  assert.deepEqual(w.at(1620), clean)
+  assert.equal(await w.flush(), true)
+  assert.deepEqual((await open({ maxSteps: 1 })).at(1620), clean)
+})

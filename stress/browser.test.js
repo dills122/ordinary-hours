@@ -10,7 +10,7 @@ const engine = { chromium, firefox, webkit }[process.env.PW_ENGINE ?? 'chromium'
 const launchOptions = { headless: true, executablePath: process.env.PW_EXECUTABLE_PATH }
 const origin = 'http://localhost:12319'
 const instant = Date.UTC(2026, 0, 4, 22)
-const modules = ['src/index.js', 'src/random.js', 'src/seed.js', 'src/timeline.js', 'examples/worlds.js']
+const modules = ['src/index.js', 'src/random.js', 'src/seed.js', 'src/timeline.js', 'src/replay.js', 'src/checkpoint.js', 'src/storage.js', 'examples/worlds.js']
 
 // Intercept the entire test origin. No dev server, real user profile or external traffic.
 async function route(context) {
@@ -177,4 +177,54 @@ test('storage still works without Web Locks and removal errors are visible', asy
   await assert.rejects(page.evaluate(() => window.handle.clear()), /removal denied/)
   await page.reload()
   assert.deepEqual(await visit(page), first)
+})
+
+test('browser checkpoints restore active history and the original personal epoch on reload', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const context = await route(await browser.newContext())
+  const [a, b] = await Promise.all([tab(context), tab(context)])
+  const open = (page, maxSteps) => page.evaluate(async limit => {
+    const { openWorld } = await import('/src/index.js')
+    const w = await openWorld({
+      checkpoints: { key: 'visitor', revision: 'r1' }, dayLength: 100, backstory: 10_000,
+      maxSteps: limit, initial: { n: 0 },
+      rules: { enter: { at: 0, duration: 220, start({ state }) { state.n++ } } }
+    })
+    window.w = w
+    return [w.seed, w.epoch, w.persistence]
+  }, maxSteps)
+  const [first, concurrent] = await Promise.all([open(a, 5000), open(b, 5000)])
+  assert.deepEqual(first, concurrent)
+  assert.equal(first[2], 'indexeddb')
+  const frame = (page, offset) => page.evaluate(offset => window.w.at(window.w.epoch + offset), offset)
+  const expected = await frame(a, 10_000)
+  assert.equal(expected.state.n, 101)
+  await a.evaluate(() => window.w.flush())
+  await frame(b, 500)
+  await b.evaluate(() => window.w.flush())
+  await a.reload()
+  assert.deepEqual(await open(a, 4), first)
+  assert.deepEqual(await frame(a, 10_000), expected)
+  assert.equal((await frame(a, 505)).state.n, 6)
+  assert.equal((await frame(a, 10_101)).state.n, 102)
+  await a.evaluate(() => window.w.flush())
+})
+
+test('a private world is usable without storage and reports page-only retention', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const context = await route(await browser.newContext())
+  await context.addInitScript(() => {
+    Object.defineProperty(window, 'indexedDB', { get() { throw new DOMException('denied') } })
+  })
+  const page = await tab(context)
+  const result = await page.evaluate(async () => {
+    const { openWorld } = await import('/src/index.js')
+    const checkpoints = { key: 'no-storage', revision: '1' }
+    const a = await openWorld({ checkpoints }), b = await openWorld({ checkpoints })
+    a.at(a.epoch)
+    return [a.seed === b.seed, a.epoch === b.epoch, a.persistence, await a.flush()]
+  })
+  assert.deepEqual(result, [true, true, 'memory', false])
 })

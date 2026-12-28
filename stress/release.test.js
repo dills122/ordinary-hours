@@ -1,8 +1,41 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { createWorld as bundled } from '../dist/living-timeline.js'
 import { createWorld } from '../src/index.js'
+
+test('a returning alpha.1 jam visitor gets the same seed and frame across upgrade and rollback', async t => {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  const old = new URL('../node_modules/living-timeline-alpha1/dist/', import.meta.url)
+  const current = new URL('../dist/', import.meta.url)
+  let runtime = old, starter = old
+  await page.route('**/*', async route => {
+    const file = new URL(route.request().url()).pathname.slice(1)
+    if (!['index.html', 'world.js', 'living-timeline.global.js'].includes(file)) return route.abort()
+    const folder = file === 'living-timeline.global.js' ? runtime : starter
+    await route.fulfill({ body: await readFile(new URL(file, folder)),
+      contentType: file.endsWith('js') ? 'text/javascript' : 'text/html' })
+  })
+  await page.clock.setFixedTime(new Date('2026-12-28T11:23:00Z'))
+  async function visit() {
+    await page.goto('http://localhost:13440/index.html')
+    await page.waitForFunction(() => document.getElementById('time').textContent &&
+      document.getElementById('storage').textContent === 'Saved in this browser', null, { timeout: 10000 })
+    return Promise.all(['seed', 'data'].map(id => page.locator('#' + id).textContent()))
+  }
+  const original = await visit()
+  assert.ok(original[0] && JSON.parse(original[1]).active.length)
+  runtime = current
+  assert.deepEqual(await visit(), original)
+  starter = current
+  assert.deepEqual(await visit(), original)
+  assert.deepEqual(await visit(), original)
+  runtime = starter = old
+  assert.deepEqual(await visit(), original)
+})
 
 test('bundled ES module replays the same events and data as source', () => {
   const config = { seed: 'night', epoch: 0, dayLength: 50,

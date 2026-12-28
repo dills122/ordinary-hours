@@ -7,14 +7,14 @@ function sample(value, seed, id, key) {
 }
 
 // A cursor holds only the living state and unfinished work. No frame or day log.
-export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, maxSteps }) {
-  const state = structuredClone(origin)
-  const active = new Map()
-  const lastStart = new Map()
-  const queue = []
+export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, maxSteps }, resume) {
+  const state = resume ? resume.state : structuredClone(origin)
+  const active = resume?.active ?? new Map()
+  const lastStart = resume?.lastStart ?? new Map()
+  const queue = resume?.queue ?? []
   const counts = new Map()
   const daily = [...rules].filter(([, rule]) => rule.at !== undefined)
-  let nextDay = plan || daily.length ? epoch : Infinity
+  let nextDay = resume?.nextDay ?? (plan || daily.length ? epoch : Infinity)
   let lastTime
 
   function enqueue(item) {
@@ -100,12 +100,13 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
     })
   }
 
-  function advance(until, record) {
+  function advance(until, record, slice) {
     let steps = 0
     while (true) {
       const next = queue[0]
       const time = Math.min(nextDay, next?.time ?? Infinity)
-      if (time > until) return
+      if (time > until) return { done: true, steps, time: until }
+      if (steps === slice) return { done: false, steps, time }
       if (++steps > maxSteps) {
         throw new RangeError('Replay exceeded maxSteps. Check the epoch and recurring rules or raise maxSteps.')
       }
@@ -120,5 +121,8 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
       }
     }
   }
-  return { advance, snapshot: time => structuredClone({ state, active: visible(time) }) }
+  // Only expose completed samples. All future starts are strictly later, so
+  // counts and lastTime (the ID counters for ties) restart empty on restore.
+  const capture = () => structuredClone({ state, active, lastStart, queue, nextDay })
+  return { advance, capture, snapshot: time => structuredClone({ state, active: visible(time) }) }
 }
