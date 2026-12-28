@@ -4,15 +4,15 @@
 
 Pass a seed, a starting time and a few rules. Jump to any later instant, rewind or reload and get the same picture. The engine has no runtime dependencies. It runs in modern browsers and Node 20.11+.
 
-## Install the alpha.4 prerelease
+## Install the alpha.5 prerelease
 
 Ordinary Hours was previously called Living Timeline. Pin this version for a jam entry, or install `ordinary-hours@next` to try the newest prerelease.
 
 ```sh
-npm install --save-exact ordinary-hours@0.3.0-alpha.4
+npm install --save-exact ordinary-hours@0.3.0-alpha.5
 ```
 
-The [offline jam kit](https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.4/ordinary-hours-jam-kit-v0.3.0-alpha.4.zip) works without npm. Unzip it, open `index.html` and edit `world.js`.
+The [offline jam kit](https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.5/ordinary-hours-jam-kit-v0.3.0-alpha.5.zip) works without npm. Unzip it, open `index.html` and edit `world.js`.
 
 Use ES modules in Node or a bundler. This shop closes at 21:00, stays closed across midnight and reopens at 07:00.
 
@@ -40,9 +40,9 @@ For a project with a package manager, install the pinned GitHub asset.
 npm install https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.3/living-timeline-0.3.0-alpha.3.tgz
 ```
 
-**Already in the jam?** Stay pinned to your current kit until you need a helper. Alpha.4 preserves the synchronous API, seed keys, event IDs, random draws, alpha.2 world checkpoints and alpha.3 host histories. To test a runtime upgrade, keep your own `world.js`, seed, epoch, day length and rules. Swap just the script or package.
+**Already in the jam?** Stay pinned to your current kit until you need a helper. Alpha.5 preserves the synchronous API, seed keys, event IDs, random draws, alpha.2 world checkpoints and alpha.3 host histories. To test a runtime upgrade, keep your own `world.js`, seed, epoch, day length and rules. Swap just the script or package.
 
-The new kit includes both filename sets. Load one classic script. Both `OrdinaryHours` and `LivingTimeline` point to the same API. Keep your existing site origin and storage keys. For npm projects, update imports to `ordinary-hours` or keep old imports with `npm install --save-exact living-timeline@npm:ordinary-hours@0.3.0-alpha.4`.
+The new kit includes both filename sets. Load one classic script. Both `OrdinaryHours` and `LivingTimeline` point to the same API. Keep your existing site origin and storage keys. For npm projects, update imports to `ordinary-hours` or keep old imports with `npm install --save-exact living-timeline@npm:ordinary-hours@0.3.0-alpha.5`.
 
 ## Try the source
 
@@ -134,6 +134,43 @@ Create the world once. Read `world.at()` whenever you draw. The caller owns the 
 | `signals` | Values computed at the requested instant, such as a tide or a signal level. |
 
 A snapshot is detached from the live state. Keep state, payloads and signals JSON-compatible if you plan to send them over the wire. `world.events(from, to)` returns events **starting** in the half-open interval [from, to). It includes instantaneous events and omits progress. Use `at(from).active` to see what was already underway.
+
+## Run on a game clock
+
+Give `createWorld` a synchronous `clock` that returns integer milliseconds. Both `at()` and `atAsync()` sample it once when called without a time. An explicit timestamp always wins. The default is `Date.now()`. With `openWorld`, a new first visit also uses this clock when you omit `epoch`. Keep a saved world's clock units and origin consistent.
+
+This game counts calendar days at midnight. Its simulation days start at 05:00. The preceding dawn was at −19 hours, so even an old save at 02:00 on day zero is valid.
+
+```js
+import { createWorld, HOUR, DAY } from 'ordinary-hours'
+
+const game = { day: 0, hour: 2.25 }
+const world = createWorld({
+  seed: 'harbour', epoch: -19 * HOUR,
+  clock: () => game.day * DAY + Math.floor(game.hour * HOUR),
+  checkpoints: { key: 'harbour/weather', revision: '1' },
+  rules: { bell: { at: 0 } }
+})
+const frame = world.at()
+const forecast = world.next('bell', { within: DAY })
+console.log(frame.day, forecast?.start) // 0, 18000000 (05:00)
+```
+
+Use the game's forward clock for scheduling. Keep a player-editable calendar separate. Validate day and hour fields on load. If a read fails in an animation loop, pause simulation, retain the last good frame and show a recovery option. Avoid writing a failed read over a good save.
+
+`next` searches **(last sampled time, last sampled time + within]**. It returns a detached event or `null`. Supply a known rule and a nonnegative integer horizon in milliseconds. Call `at` or `atAsync` first, including after restoring a checkpoint. A paused clock stays paused. Forecasting clones the current cursor once, stops on the first accepted match and leaves the live state, checkpoints and browser storage alone. The usual step limit applies. Keep callbacks deterministic and free of external effects, since forecasting runs future rules. Use `events(from, to)` for a history that includes starts at `from`.
+
+### Check a saved world
+
+For a game with its own save, use `createWorld` with manual checkpoints. Keep the game state and `world.save()` in the same save operation. Inspect a candidate without loading it or evicting any cached point.
+
+```js
+const status = world.inspectCheckpoint(savedPoint)
+if (status.ok) world.restore(savedPoint)
+else console.warn('Keeping the original save', status.reason)
+```
+
+A refusal reports `disabled` (no checkpoints configured), `invalid` (malformed record), `checksum`, `format`, `key`, `revision`, `seed`, `epoch`, `dayLength` or `definition` (including initial state or rule structure). `restore` still returns a boolean when checkpoints are enabled. Keep older saves if their rules change. Inspection checks compatibility with the declared definition and cannot see changed callback bodies, external flags or player actions. Alpha.5 does not migrate incompatible saves or record player input.
 
 ## Define the timeline
 
@@ -288,6 +325,8 @@ console.log(first, last, harbor.day, harbor.size) // day 364, 32 records
 - In a browser, `await load(throughDay)` before reading. It skips later checkpoints. After a successful advance, `await flush()` stores one snapshot per key, seed, revision and start. Older tabs cannot overwrite newer days. Both methods return false when no load or write was possible. The history works offline in memory. Bump `revision` when changing the model or its inputs.
 
 ## Scope and cost
+
+Estimate replay work between checkpoints. Each scheduled day, attempted start and timed ending costs one step. For example, 100 residents with three hour-long outings each day cost about 601 steps per day. At the default 250,000-step limit, allow less than 416 days of catch-up and leave room for follow-up events. Use recent checkpoints for long gaps. Large state objects are expensive to copy for `when` and `data` callbacks.
 
 Forward playback processes only crossed day boundaries and queued starts and finishes. Without checkpoints, cold reads, rewinds and event log queries replay from the epoch. Keep state compact and use the log for occasional inspection. The default limit of 250,000 steps per call catches runaway schedules. Adjust `maxSteps` for a deliberately dense world. Use continuous signals for fast movement.
 

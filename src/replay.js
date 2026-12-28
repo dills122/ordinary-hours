@@ -1,5 +1,6 @@
 import { cursor } from './timeline.js'
-import { archive, settings } from './checkpoint.js'
+import { archive, inspect, settings } from './checkpoint.js'
+import { integer } from './time.js'
 
 // Pause between bounded batches, including in the middle of a busy timestamp.
 // Keep the working cursor private until every step through the target is done.
@@ -22,7 +23,7 @@ async function replay(work, target, record, maxSteps, options = {}) {
 }
 
 export function playback(config, sample, options, checkpoint, storage) {
-  const { clock, maxSteps } = config
+  const { clock, now, maxSteps } = config
   const spec = options === undefined ? null : settings(config, options)
   const cache = spec && archive(spec)
   let live, lastTime, busy = false
@@ -72,7 +73,7 @@ export function playback(config, sample, options, checkpoint, storage) {
     return snapshot
   }
 
-  function at(time = Date.now()) {
+  function at(time = now()) {
     const stamp = clock(time)
     const work = select(time)
     busy = true
@@ -90,7 +91,7 @@ export function playback(config, sample, options, checkpoint, storage) {
     return sampleAt(work, stamp)
   }
 
-  async function atAsync(time = Date.now(), options) {
+  async function atAsync(time = now(), options) {
     const stamp = clock(time)
     const work = select(time, false, true)
     await replay(work, time, undefined, maxSteps, options)
@@ -116,11 +117,25 @@ export function playback(config, sample, options, checkpoint, storage) {
     return log
   }
 
+  function next(type, { within } = {}) {
+    if (!config.rules.has(type)) throw new Error('Unknown rule ' + type)
+    integer(within, 'within', 0)
+    if (!live || busy) throw new Error('A completed read is required before forecasting')
+    const target = lastTime + within
+    clock(target)
+    if (!within) return null
+    // All starts at lastTime have run. Branch from that exact cursor even
+    // without checkpoints, and never publish or save the speculative branch.
+    const future = cursor(config, live.capture())
+    return future.advance(target, undefined, undefined, type).event ?? null
+  }
+
   const world = {
     get seed() { return config.seed },
     get epoch() { return config.epoch },
     get persistence() { return storage?.mode ?? 'off' },
-    at, events, atAsync, eventsAsync, save,
+    at, events, atAsync, eventsAsync, next, save,
+    inspectCheckpoint: point => inspect(spec, point),
     restore: point => enabled().restore(point),
     async flush() {
       if (storage && live && lastSaved !== lastTime) save()

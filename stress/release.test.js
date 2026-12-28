@@ -30,6 +30,9 @@ test('the two offline builds expose the same scheduling helpers', async () => {
     assert.deepEqual([...api.recurring({ every: 3, until: 8 })], [0, 3, 6])
     const w = api.createWorld({ seed: 'test', epoch: 0, dayLength: 24, rules: { shop: api.overnight(22, 6, 24) } })
     assert.equal(w.at(24).active[0].progress, .25)
+    assert.equal(w.next('shop', { within: 24 }).start, 46)
+    assert.equal(w.inspectCheckpoint(null).reason, 'disabled')
+    assert.equal(api.createWorld({ seed: 'game', epoch: 0, clock: () => 17 }).at().time, 17)
     assert.equal(api.seasonalTransition(99, { start: 98, end: 3, period: 100, fadeIn: 2 }), .5)
   }
 })

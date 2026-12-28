@@ -1,6 +1,6 @@
 {
   "name": "ordinary-hours",
-  "version": "0.3.0-alpha.4",
+  "version": "0.3.0-alpha.5",
   "description": "Deterministic timelines for generative art and games, with seeded events, replay and optional browser saves",
   "keywords": ["generative-art", "simulation", "timeline", "game-jam", "deterministic"],
   "type": "module",
@@ -33,7 +33,7 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "demo": "node examples/inspect.js",
-    "test:generated": "node --test stress/fuzz.test.js stress/properties.test.js stress/machine.test.js stress/seed-machine.test.js stress/resume.test.js stress/schedule.test.js",
+    "test:generated": "node --test stress/fuzz.test.js stress/properties.test.js stress/machine.test.js stress/seed-machine.test.js stress/resume.test.js stress/schedule.test.js stress/game.test.js",
     "test:soak": "node --test stress/soak.test.js",
     "test:browser": "node --test stress/browser.test.js",
     "check": "npm test && npm run test:generated && npm run test:storage && npm run test:soak && npm run test:browser && npm run test:release && npm run test:package",
@@ -58,6 +58,7 @@
     "fake-indexeddb": "6.2.9",
     "fast-check": "4.11.1",
     "living-timeline-alpha1": "https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.1/living-timeline-0.3.0-alpha.1.tgz",
+    "ordinary-hours-alpha4": "npm:ordinary-hours@0.3.0-alpha.4",
     "playwright": "1.66.1",
     "typescript": "5.9.3"
   },

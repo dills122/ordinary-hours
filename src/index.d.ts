@@ -90,8 +90,10 @@ export interface Rule<S, D = unknown> {
 
 export interface WorldOptions<S, Signals, D = unknown> {
   seed?: string
-  /** First day boundary, in integer milliseconds since the Unix epoch. */
+  /** First day boundary in integer milliseconds on this world's clock. */
   epoch: number
+  /** Supplies omitted at/atAsync times and the first visit for openWorld. Defaults to Date.now. */
+  clock?: () => number
   dayLength?: number
   maxSteps?: number
   checkpoints?: CheckpointOptions
@@ -116,6 +118,11 @@ export interface Checkpoint {
   readonly data: string
   readonly checksum: number
 }
+export type CheckpointStatus =
+  | { ok: true }
+  | { ok: false, reason: 'disabled' | 'invalid' | 'checksum' | 'format' | 'key' |
+      'revision' | 'seed' | 'epoch' | 'dayLength' | 'definition' }
+
 export interface ReplayOptions {
   /** Hard cap on total work across all batches. Defaults to maxSteps. */
   budget?: number
@@ -137,7 +144,11 @@ export interface Timeline<S, Signals, D = unknown> extends World<S, Signals, D> 
   readonly persistence: 'off' | 'memory' | 'indexeddb'
   atAsync(time?: number, options?: ReplayOptions): Promise<Snapshot<S, Signals, D>>
   eventsAsync(from: number, to: number, options?: ReplayOptions): Promise<WorldEvent<D>[]>
+  /** First accepted start in (last sampled time, last sampled time + within], or null. */
+  next(type: string, options: { within: number }): WorldEvent<D> | null
   save(): Checkpoint
+  /** Validate without installing a checkpoint or changing the cursor. */
+  inspectCheckpoint(checkpoint: unknown): CheckpointStatus
   restore(checkpoint: unknown): boolean
   flush(): Promise<boolean>
 }
