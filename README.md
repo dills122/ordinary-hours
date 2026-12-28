@@ -6,19 +6,19 @@ For example, at 22:00 UTC on January 4, the garden named Flint has eight moths v
 
 ## Start a jam entry
 
-**[Download the jam kit](https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.2/living-timeline-jam-kit-v0.3.0-alpha.2.zip)** · [Prerelease](https://github.com/dills122/living-timeline/releases/tag/v0.3.0-alpha.2) · [MIT license](LICENSE)
+**[Download the jam kit](https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.3/living-timeline-jam-kit-v0.3.0-alpha.3.zip)** · [Prerelease](https://github.com/dills122/living-timeline/releases/tag/v0.3.0-alpha.3) · [MIT license](LICENSE)
 
 Unzip the kit, open `index.html` and edit `world.js`. The observatory starter displays live data. Replace `draw(frame)` with your own rendering code. The classic script exposes `LivingTimeline` without a bundler or a network connection. For reliable return visits, serve your piece from a stable origin. File URLs can behave differently across browsers.
 
 For a project with a package manager, install the pinned GitHub asset.
 
 ```sh
-npm install https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.2/living-timeline-0.3.0-alpha.2.tgz
+npm install https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.3/living-timeline-0.3.0-alpha.3.tgz
 ```
 
 Import from `'living-timeline'` in a bundled project, or from `'./living-timeline.js'` alongside the browser module on a web server. The source examples below use relative imports from the repository. There are no runtime dependencies.
 
-**Already in the jam?** Entries pinned to [alpha.1](https://github.com/dills122/living-timeline/releases/tag/v0.3.0-alpha.1) can stay there. Alpha.2 keeps the existing synchronous API, seed keys, timing, event IDs and random draws. Checkpoints are opt-in. To upgrade an existing piece, keep its seed, epoch, day length and rules. You can swap just the browser script or package and keep your own `world.js`. See the [Open All Night integration](https://github.com/dills122/living-timeline/tree/v0.3.0-alpha.2/integrations/open-all-night) for a tested migration.
+**Already in the jam?** Entries pinned to alpha.1 or alpha.2 can stay there. Alpha.3 adds an optional daily history for host simulations. It preserves alpha.2 world checkpoints, the synchronous API, seed keys, timing, event IDs and random draws. To upgrade, keep your seed, epoch, day length and rules. Swap just the browser script or package and keep your own `world.js`.
 
 ## Try the source
 
@@ -158,7 +158,7 @@ const stored = await world.flush()
 console.log(stored, world.persistence)
 ```
 
-For an **existing timeline**, pass its exact `epoch` instead of `backstory`. Pass its seed explicitly or reuse its persistent `openSeed` key as `checkpoints.key`. The [starter](https://github.com/dills122/living-timeline/blob/v0.3.0-alpha.2/jam/world.js) does this. For a shared world, specify both `seed` and `epoch`. Changing either creates a different timeline. Keep using `openSeed(key, 'session')` and `createWorld` for tab-only visits.
+For an **existing timeline**, pass its exact `epoch` instead of `backstory`. Pass its seed explicitly or reuse its persistent `openSeed` key as `checkpoints.key`. The [starter](https://github.com/dills122/living-timeline/blob/v0.3.0-alpha.3/jam/world.js) does this. For a shared world, specify both `seed` and `epoch`. Changing either creates a different timeline. Keep using `openSeed(key, 'session')` and `createWorld` for tab-only visits.
 
 The browser saves after the first successful sample and then at most once per `interval` of forward simulated time (default one world day). `keep` defaults to eight recent checkpoints per identity. Concurrent tabs merge by simulation time. `await world.flush()` requests a save at the current sample, waits for queued writes and reports whether IndexedDB is available. If storage fails, `world.persistence` changes to `'memory'` and the painting can continue. A fresh page may need to replay. `createWorld` reports `'off'` and never writes to storage.
 
@@ -206,6 +206,33 @@ console.log(visitor.at(501 * DAY).state.arrivals) // 502
 - A sample can resume at the requested time. A log needs a point **strictly before** its start to include events exactly on the boundary. Reads choose the newest eligible cursor or checkpoint, falling back to the epoch. History reads leave the live cursor alone.
 - Keep all lasting effects in engine state. Checkpoints skip past callbacks. A host that builds a separate story archive, like the café adapter, needs its own matching restore strategy before enabling them.
 
+## Keep a bounded history for a host simulation
+
+If the piece already has a daily story generator, use `createHistory` to retain recent records and resume the model that produced them. Keep using `createWorld` for timed events. A history checkpoint covers the daily model and its recent records only.
+
+```js
+import { createHistory } from './src/index.js'
+
+const harbor = createHistory({
+  key: 'jam/harbor', seed: 'North', revision: '1', start: 0, keep: 32,
+  initial: () => ({ arrivals: 0 }),
+  step(state, day) {
+    state.arrivals += day % 7 === 0 ? 2 : 1
+    return { day, arrivals: state.arrivals }
+  }
+})
+await harbor.load(364)
+const last = harbor.at(364)
+await harbor.flush()
+const first = harbor.at(0)
+console.log(first, last, harbor.day, harbor.size) // day 364, 32 records
+```
+
+- Use integer day numbers, starting at `start` (default 0). The required seed identifies the model. Use it in your own deterministic generator. Each `initial()` must create a fresh, independent model. Only `step` should mutate that model. It must return a stable record for the requested day. Treat `history.state` and returned records as read-only.
+- The live window retains `keep` days (default 32). Reading an older day replays from the start on an independent model with its own bounded window. `day` and `size` describe the live window. The default limit is 250,000 steps per read. A throwing step discards its affected cursor. Keep callbacks synchronous and free of external side effects.
+- `save()` produces one structured clone of the model and recent records. Pass it to `restore(point)` before the first read. Maps and shared references survive. Use structured cloning or IndexedDB for these snapshots. JSON can lose information. Supply `hydrate(state, day, records)` to validate application data and rebuild class instances. Throw on incompatible input. Only restore trusted data.
+- In a browser, `await load(throughDay)` before reading. It skips later checkpoints. After a successful advance, `await flush()` stores one snapshot per key, seed, revision and start. Older tabs cannot overwrite newer days. Both methods return false when no load or write was possible. The history works offline in memory. Bump `revision` when changing the model or its inputs.
+
 ## Scope and cost
 
 Forward playback processes only crossed day boundaries and queued starts and finishes. Without checkpoints, cold reads, rewinds and event log queries replay from the epoch. Keep state compact and use the log for occasional inspection. The default limit of 250,000 steps per call catches runaway schedules. Adjust `maxSteps` for a deliberately dense world. Use continuous signals for fast movement.
@@ -214,4 +241,4 @@ The engine rebuilds history from rules. Changing the rules can change past event
 
 See [both example definitions](examples/worlds.js) for a rain-driven garden and a relay with a six-hour orbital schedule.
 
-See [TESTING.md](https://github.com/dills122/living-timeline/blob/v0.3.0-alpha.2/TESTING.md) for randomized checks, browser tests, long runs and failure replay.
+See [TESTING.md](https://github.com/dills122/living-timeline/blob/v0.3.0-alpha.3/TESTING.md) for randomized checks, browser tests, long runs and failure replay.

@@ -177,3 +177,18 @@ test('a yield in the middle of a tie preserves event IDs and the last completed 
   assert.deepEqual(log, reference.events(10, 33))
   assert.equal(w.save().time, 32)
 })
+
+test('a published alpha.2 checkpoint keeps its live event on upgrade', () => {
+  const options = { epoch: 0, seed: 'alpha2', checkpoints: { key: 'parity', revision: '1' },
+    dayLength: 10, rules: { bird: { at: 2, duration: 6 } } }
+  // Written by v0.3.0-alpha.2 from this exact definition at time 104.
+  const point = {
+    time: 104, checksum: 0.42184840491972864,
+    identity: '[1,"0.3.0-alpha.2","parity","1","alpha2",0,10,{},false,[["bird",2,6,0,1,false,false,false,false]]]',
+    data: '{"state":{},"active":["102/0/bird"],"lastStart":[["bird",102]],"queue":[{"time":108,"finish":{"id":"102/0/bird","type":"bird","start":102,"end":108,"data":null}}],"nextDay":110}'
+  }
+  const upgraded = createWorld({ ...options, maxSteps: 3 })
+  assert.ok(upgraded.restore(point))
+  assert.deepEqual(upgraded.at(105), createWorld(options).at(105))
+  assert.deepEqual(upgraded.at(115), createWorld(options).at(115))
+})

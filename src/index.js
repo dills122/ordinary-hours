@@ -4,6 +4,7 @@ import { choices, draw } from './random.js'
 import { freshSeed, openSeed } from './seed.js'
 import { persistence } from './storage.js'
 export { openSeed } from './seed.js'
+export { createHistory } from './history.js'
 
 export const SECOND = 1000
 export const MINUTE = 60 * SECOND

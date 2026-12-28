@@ -10,7 +10,7 @@ const engine = { chromium, firefox, webkit }[process.env.PW_ENGINE ?? 'chromium'
 const launchOptions = { headless: true, executablePath: process.env.PW_EXECUTABLE_PATH }
 const origin = 'http://localhost:12319'
 const instant = Date.UTC(2026, 0, 4, 22)
-const modules = ['src/index.js', 'src/random.js', 'src/seed.js', 'src/timeline.js', 'src/replay.js', 'src/checkpoint.js', 'src/storage.js', 'examples/worlds.js']
+const modules = ['src/index.js', 'src/random.js', 'src/seed.js', 'src/timeline.js', 'src/replay.js', 'src/checkpoint.js', 'src/storage.js', 'src/history.js', 'examples/worlds.js']
 
 // Intercept the entire test origin. No dev server, real user profile or external traffic.
 async function route(context) {
@@ -227,4 +227,27 @@ test('a private world is usable without storage and reports page-only retention'
     return [a.seed === b.seed, a.epoch === b.epoch, a.persistence, await a.flush()]
   })
   assert.deepEqual(result, [true, true, 'memory', false])
+})
+
+test('host history reloads with maps, restores the recent window and isolates an old read', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const context = await route(await browser.newContext())
+  const page = await tab(context)
+  const visit = () => page.evaluate(async () => {
+    const { createHistory } = await import('/src/index.js')
+    let steps = 0
+    const h = createHistory({
+      key: 'moon', revision: 'v1', seed: 'ash', keep: 2, initial: () => ({ map: new Map() }),
+      step(s, day) { steps++; s.map.set('last', day); return day }
+    })
+    const loaded = await h.load()
+    h.at(1234)
+    const advanced = steps
+    h.at(1)
+    return [loaded, advanced, h.state.map.get('last'), h.size, await h.flush()]
+  })
+  assert.deepEqual(await visit(), [false, 1235, 1234, 2, true])
+  await page.reload()
+  assert.deepEqual(await visit(), [true, 0, 1234, 2, true])
 })

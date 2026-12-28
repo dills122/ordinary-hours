@@ -166,3 +166,26 @@ test('damaged records are skipped and replaced on a subsequent successful read',
   assert.equal(await w.flush(), true)
   assert.deepEqual((await open({ maxSteps: 1 })).at(1620), clean)
 })
+
+test('daily history checkpoints survive competing writers and respect scene, revision and target date', async t => {
+  setup(t)
+  const spec = { seed: 'red', key: 'tower', revision: '1', keep: 4, initial: () => ({ n: 0 }),
+    step: state => ++state.n }
+  const a = engine.createHistory(spec), b = engine.createHistory(spec)
+  assert.equal(await a.flush(), false)
+  assert.equal(await a.load(), false)
+  a.at(500)
+  b.at(30)
+  assert.equal(await a.flush(), true)
+  assert.equal(await b.flush(), false)
+  const c = engine.createHistory({ ...spec, maxSteps: 2 })
+  assert.equal(await c.load(499), false)
+  assert.equal(await c.load(500), true)
+  assert.equal(c.at(502), 503)
+  assert.equal(await c.load(), false)
+  assert.equal(await engine.createHistory({ ...spec, revision: '2' }).load(), false)
+  assert.equal(await engine.createHistory({ ...spec, seed: 'blue' }).load(), false)
+  Object.defineProperty(window, 'indexedDB', { get() { throw Error('denied') } })
+  assert.equal(await c.flush(), false)
+  assert.equal(c.at(503), 504)
+})

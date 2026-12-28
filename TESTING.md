@@ -1,4 +1,4 @@
-# Living Timeline 0.3.0-alpha.2 · Test guide
+# Living Timeline 0.3.0-alpha.3 · Test guide
 
 ## Readiness for a jam
 
@@ -29,7 +29,7 @@ PW_ENGINE=webkit npm run test:browser
 | Command | What it checks |
 | --- | --- |
 | `npm test` | Time boundaries, deterministic replay, instance isolation, scene examples, malformed input, portable checkpoints, cancellation and step limits |
-| `npm run test:generated` | Fourteen properties with 300 generated cases each by default. Includes state machines, malformed inputs, interpolation, arbitrary time jumps, log partitions, alpha.1 comparisons and checkpoint round trips |
+| `npm run test:generated` | Fifteen properties with 300 generated cases each by default. Includes state machines, malformed inputs, interpolation, arbitrary time jumps, log partitions, alpha.1 comparisons and checkpoint round trips |
 | `npm run test:storage` | Concurrent fallback calls, failed writes, schema conflicts, unavailable storage, first visits, damaged records, out-of-order writes, retention and revision changes |
 | `npm run test:soak` | Each example advances through 3,650 days and 50,000 further frame reads, then rewinds and replays |
 | `npm run test:browser` | Six simultaneous tabs, restart with a persistent profile, tab isolation, reset, stale handles, storage failure, Node/browser agreement and checkpoint reloads |
@@ -55,6 +55,8 @@ FC_SEED=123 FC_PATH='0:2:1' node --test --test-name-pattern='model-based playbac
 - The log properties check that splitting a time interval preserves all events exactly once. Other properties compare progress, cooldowns, starts and finishes against the sampled state. A fixed garden fixture checks compatibility with the original release.
 
 ## Checkpoint benchmark
+
+The history tests cover bounded retention, isolated rewinds, replay budgets, cross-tab writes, failed steps and restores, and page reloads with Map data. A checkpoint generated with the published alpha.2 package checks compatibility with its world format.
 
 Run `npm run benchmark` separately on an idle machine. [The fixture](stress/benchmark.mjs) uses a fixed seed, a daily plan and 24 twenty-minute events per simulated day. The target is 21,900 simulated days plus ten minutes from the epoch, equivalent to a year at 60× with one event in progress. The default 250,000-step limit rejects full replay. A raised, finite limit in alpha.1 produces the reference snapshot.
 
