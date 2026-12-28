@@ -10,7 +10,7 @@ const engine = { chromium, firefox, webkit }[process.env.PW_ENGINE ?? 'chromium'
 const launchOptions = { headless: true, executablePath: process.env.PW_EXECUTABLE_PATH }
 const origin = 'http://localhost:12319'
 const instant = Date.UTC(2026, 0, 4, 22)
-const modules = ['src/index.js', 'src/random.js', 'src/seed.js', 'src/timeline.js', 'src/replay.js', 'src/checkpoint.js', 'src/storage.js', 'src/history.js', 'examples/worlds.js']
+const modules = ['src/index.js', 'src/time.js', 'src/random.js', 'src/seed.js', 'src/timeline.js', 'src/replay.js', 'src/checkpoint.js', 'src/storage.js', 'src/history.js', 'examples/worlds.js', 'examples/after-hours.js']
 
 // Intercept the entire test origin. No dev server, real user profile or external traffic.
 async function route(context) {
@@ -42,6 +42,26 @@ async function visit(page, key = 'garden', mode = 'persistent') {
     return { seed: handle.seed, mode: handle.mode, at: garden(handle.seed).at(instant) }
   }, { key, mode, instant })
 }
+
+test('overnight schedules and a seasonal wrap match Node after a browser reload', async t => {
+  const { afterHours } = await import('../examples/after-hours.js')
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const page = await tab(await route(await browser.newContext()))
+  const midnight = Date.UTC(2027, 0, 1)
+  const times = [midnight - 1, midnight, midnight + 1, Date.UTC(2027, 0, 8), Date.UTC(2026, 10, 28)]
+  const reference = afterHours('Evening')
+  const expected = times.map(time => reference.at(time))
+  for (let i = 0; i < 2; i++) {
+    const frames = await page.evaluate(async times => {
+      const { afterHours } = await import('/examples/after-hours.js')
+      const scene = afterHours('Evening')
+      return times.map(time => scene.at(time))
+    }, times)
+    assert.deepEqual(frames, expected)
+    if (!i) await page.reload()
+  }
+})
 
 test('persistent seeds survive simultaneous first opens, reloads and a full browser restart', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'living-timeline-'))

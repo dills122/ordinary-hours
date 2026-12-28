@@ -3,20 +3,10 @@ import { validateOptions } from './checkpoint.js'
 import { choices, draw } from './random.js'
 import { freshSeed, openSeed } from './seed.js'
 import { persistence } from './storage.js'
+import { DAY, integer } from './time.js'
 export { openSeed } from './seed.js'
 export { createHistory } from './history.js'
-
-export const SECOND = 1000
-export const MINUTE = 60 * SECOND
-export const HOUR = 60 * MINUTE
-export const DAY = 24 * HOUR
-
-function integer(value, label, min = Number.MIN_SAFE_INTEGER) {
-  if (!Number.isSafeInteger(value) || value < min) {
-    throw new RangeError(label + ' must be an integer of at least ' + min)
-  }
-  return value
-}
+export { SECOND, MINUTE, HOUR, DAY, recurring, overnight, seasonalTransition } from './time.js'
 
 function range(value, label, max = Number.MAX_SAFE_INTEGER) {
   const pair = Array.isArray(value) ? value : [value, value]

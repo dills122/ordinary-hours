@@ -4,6 +4,19 @@ import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { createWorld as bundled } from '../dist/living-timeline.js'
 import { createWorld } from '../src/index.js'
+import * as bundle from '../dist/living-timeline.js'
+import vm from 'node:vm'
+
+test('the two offline builds expose the same scheduling helpers', async () => {
+  const script = await readFile(new URL('../dist/living-timeline.global.js', import.meta.url), 'utf8')
+  const global = vm.runInNewContext(script + ';LivingTimeline', { structuredClone })
+  for (const api of [bundle, global]) {
+    assert.deepEqual([...api.recurring({ every: 3, until: 8 })], [0, 3, 6])
+    const w = api.createWorld({ seed: 'test', epoch: 0, dayLength: 24, rules: { shop: api.overnight(22, 6, 24) } })
+    assert.equal(w.at(24).active[0].progress, .25)
+    assert.equal(api.seasonalTransition(99, { start: 98, end: 3, period: 100, fadeIn: 2 }), .5)
+  }
+})
 
 test('a returning alpha.1 jam visitor gets the same seed and frame across upgrade and rollback', async t => {
   const browser = await chromium.launch()
