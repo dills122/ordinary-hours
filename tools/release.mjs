@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 
 // npm pack supplies normalized package metadata. Keep tag and file names safe
 // to pass between jobs, and require an exact changelog section for this version.
-export function releasePlan(archive, tag, changelog, registry) {
+export function releasePlan(archive, tag, changelog, registry, eventName) {
   const { name, version, filename, integrity } = archive
   assert.equal(name, 'ordinary-hours')
   assert.match(version, /^\d+\.\d+\.\d+(?:-[\da-zA-Z-]+(?:\.[\da-zA-Z-]+)*)?$/)
@@ -18,7 +18,9 @@ export function releasePlan(archive, tag, changelog, registry) {
     .find((s) => s.split(/\s/)[0] === version)
   assert.ok(section?.split('\n').slice(1).join('\n').trim(), 'Missing changelog entry for ' + version)
   // The first rehearsal has no registry entry. An alpha-only package can lack latest.
-  if (registry !== null) {
+  if (registry === null) {
+    assert.notEqual(eventName, 'push', 'Register the first npm version before pushing a tag. See RELEASING.md.')
+  } else {
     assert.equal(registry.name, name, 'Unexpected npm registry response')
     assert.ok(registry.versions && registry['dist-tags'], 'Incomplete npm registry response')
   }
@@ -48,14 +50,12 @@ async function prepare() {
     signal: AbortSignal.timeout(15000),
   })
   assert.ok(response.status === 200 || response.status === 404, 'Could not verify the npm package')
-  if (response.status === 404 && process.env.GITHUB_EVENT_NAME === 'push') {
-    throw new Error('Register the first npm version before pushing a tag. See RELEASING.md.')
-  }
   const { filename, channel, publish, notes } = releasePlan(
     archive,
     tag,
     readFileSync('CHANGELOG.md', 'utf8'),
-    response.status === 404 ? null : await response.json()
+    response.status === 404 ? null : await response.json(),
+    process.env.GITHUB_EVENT_NAME
   )
   const bytes = readFileSync(join(directory, filename))
   const integrity = 'sha512-' + createHash('sha512').update(bytes).digest('base64')
