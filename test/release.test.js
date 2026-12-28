@@ -10,6 +10,12 @@ const registry = (tags = {}, versions = {}) => ({ name, versions, 'dist-tags': t
 const notes = '# Releases\n\n## ' + alpha + ' · Ordinary Hours\n\nA new name.\n\n## 0.3.0-alpha.3\nOlder.'
 const plan = metadata => releasePlan(pkg(), 'v' + alpha, notes, metadata)
 
+test('a missing registry entry permits rehearsal but blocks a release tag', () => {
+  const missing = event => releasePlan(pkg(), 'v' + alpha, notes, null, event)
+  assert.equal(missing('workflow_dispatch').channel, 'next')
+  assert.throws(() => missing('push'), /Register the first npm version/)
+})
+
 test('rehearsal works before registration and with only a next tag', () => {
   for (const metadata of [null, registry({ next: '0.3.0-alpha.3' })]) {
     const result = plan(metadata)
