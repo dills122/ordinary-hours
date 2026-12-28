@@ -1,0 +1,120 @@
+diff --git a/src/plan.js b/src/plan.js
+index 42eb24b..9043da2 100644
+--- a/src/plan.js
++++ b/src/plan.js
+@@ -1,2 +1,3 @@
+ // Turns a day into footsteps: where everybody is at every moment, who's carrying what, and what the till says.
++import { createWorld } from 'living-timeline';
+ import { weather } from './heavens.js';
+@@ -29,4 +30,6 @@ const both = (a, b) => { const sum = new Map(); for (const x of `${a}, ${b}`.spl
+ const cache = new Map();
+-export const forgetPlans = () => cache.clear();
++let owner, windowPlan;
++export const forgetPlans = () => { cache.clear(); windowPlan = null; };
+ export function plan(n) {
++  if (owner !== theTown()) { forgetPlans(); owner = theTown(); }
+   if (cache.has(n)) return cache.get(n); if (cache.size > 6) cache.delete(cache.keys().next().value);
+@@ -83,4 +86,43 @@ export function plan(n) {
+ }
+-/** everything happening at a moment, including anyone still walking home from yesterday */
+-export function now(t) { const n = dayOf(t), out = []; for (const k of [n - 1, n, n + 1]) { const p = plan(k); for (const x of p.tracks) if (x.a <= t && x.b > t) out.push(x); } return { plan: plan(n), tracks: out, cups: [n - 1, n].flatMap((k) => plan(k).cups.filter((c) => c.a <= t && c.b > t)) }; }
++// Limit playback to one business day. The three source plans contain walk-ins
++// before their shift and people going home after the 05:00 boundary.
++function makeWindow(n) {
++  const epoch = n * DAY + START;
++  const plans = [plan(n - 1), plan(n), plan(n + 1)];
++  const rows = {
++    tracks: plans.flatMap(p => p.tracks),
++    cups: plans.slice(0, 2).flatMap(p => p.cups)
++  };
++  const world = createWorld({
++    seed: owner.identity, epoch,
++    rules: { tracks: {}, cups: {} },
++    plan({ after }) {
++      for (const [type, items] of Object.entries(rows)) {
++        items.forEach(({ a, b }, i) => {
++          // Round outwards. The renderer sometimes requests a fractional ms.
++          const from = Math.max(epoch, Math.floor(a));
++          const to = Math.min(epoch + DAY, Math.ceil(b));
++          if (to > from) after(type, from - epoch, i, to - from);
++        });
++      }
++    }
++  });
++  return { world, rows, plan: plans[1], n };
++}
++
++export function now(t) {
++  const n = dayOf(t);
++  if (owner !== theTown() || windowPlan?.n !== n || cache.get(n) !== windowPlan.plan) {
++    windowPlan = makeWindow(n);
++  }
++  const { world, rows, plan } = windowPlan;
++  const out = { plan, tracks: [], cups: [] };
++  // Use the original objects and drawing order, including links to receipts.
++  const { active } = world.at(Math.floor(t));
++  for (const { type, data } of active.sort((a, b) => a.data - b.data)) {
++    const row = rows[type][data];
++    if (row.a <= t && t < row.b) out[type].push(row);
++  }
++  return out;
++}
+ export function segAt(track, t) { const s = track.segs; let lo = 0, hi = s.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (s[m].a <= t) lo = m; else hi = m - 1; } return lo; }
+diff --git a/src/town.js b/src/town.js
+index 2cdea7d..5efaa94 100644
+--- a/src/town.js
++++ b/src/town.js
+@@ -2,4 +2,5 @@
+ // Nothing here knows what's going to happen: patterns.js says what can, the dice say what does, and today depends on yesterday.
++import { createWorld } from 'living-timeline';
+ import { dice, setLuck } from './kit.js';
+-import { FIRST, openOn, DAY, H, dateOf, weekday, school, season, special, yearOf, forget } from './almanac.js';
++import { FIRST, openOn, DAY, START, H, dateOf, weekday, school, season, special, yearOf, forget } from './almanac.js';
+ import { weather } from './heavens.js';
+@@ -30,6 +31,18 @@ const list = (a) => a.length < 2 ? a[0] : a.slice(0, -1).join(', ') + ' & ' + a.
+ 
++// The old weather and dice helpers have one active town. Restore its context
++// when another town has been simulated, including the candidates in found().
++let current;
++function activate(town) {
++  if (current === town) return;
++  current = town;
++  openOn(town.opened);
++  setLuck(town.identity);
++  forget();
++}
++
+ export class Town {
++  #calendar;
+   /** a name is enough. With a seed as well it's somebody's own, and it opened on the day the seed says */
+   constructor(name, seed = '') {
+-    this.name = name; this.seed = seed; this.opened = FIRST + (seed ? parseInt(seed, 36) : 0); const BORN = this.born = this.opened - HISTORY; openOn(this.opened); setLuck(seed ? `${name}#${seed}` : name); forget(); this.n = BORN - 1; this.people = {}; this.habits = []; this.past = {}; this.threads = []; this.done = {}; this.ties = {}; this.days = new Map(); this.log = []; this.ids = 0; this.said = new Map(); this.later = []; this.used = new Map(); this.staff = { day: null, eve: null }; this.lastJoin = 0; this.cover = null; this.anniv = [];
++    this.name = name; this.seed = seed; this.opened = FIRST + (seed ? parseInt(seed, 36) : 0); const BORN = this.born = this.opened - HISTORY; this.identity = seed ? `${name}#${seed}` : name; activate(this); this.n = BORN - 1; this.people = {}; this.habits = []; this.past = {}; this.threads = []; this.done = {}; this.ties = {}; this.days = new Map(); this.log = []; this.ids = 0; this.said = new Map(); this.later = []; this.used = new Map(); this.staff = { day: null, eve: null }; this.lastJoin = 0; this.cover = null; this.anniv = [];
+     this.flag = { cat: 0, catName: null, kittens: 0, leak: 0, jar: -1, scaffold: 0, neon: -1, color: 'green', old: 'green', painted: 4, ladder: 0, scone: 0, pages: 0, kind: null, reserved: 0, cards: 3, frames: 0, clumsy: 0, yearly: dateOf(BORN + 40 + Math.floor(dice('yearly') * 280)).slice(5) };
+@@ -38,2 +51,11 @@ export class Town {
+     this.staff.day = this.hire('day', r); this.staff.eve = this.hire('eve', r); for (const k of ['couple', 'elder', 'worker', 'pest', 'traveler', 'lunch', 'maker', 'club', 'worker', 'couple']) this.join(k, r, BORN - Math.floor(r() * 200));
++    // Advance from the same pre-opening history. Keep receipts for rewinds
++    // in the existing cache instead of copying every prior day into each frame.
++    this.#calendar = createWorld({
++      seed: this.identity, epoch: BORN * DAY + START,
++      plan: ({ day }) => {
++        const date = BORN + day;
++        if (!this.days.has(date)) this.live(date);
++      }
++    });
+   }
+@@ -95,3 +117,8 @@ export class Town {
+   /** any day at all, from a year or so before you first looked in to as far ahead as you like */
+-  day(n) { n = Math.max(n, this.born); while (this.n < n) this.live(this.n + 1); return this.days.get(n); }
++  day(n) {
++    activate(this);
++    n = Math.max(n, this.born);
++    if (!this.days.has(n)) this.#calendar.at(n * DAY + START);
++    return this.days.get(n);
++  }
+ }
+@@ -99,3 +126,3 @@ const special0 = (n) => (special(n).heat && !special(n - 1).heat ? n : -1);
+ export const HOME = 'Kittisea';
+-let town = null; export const theTown = (name, seed = '') => { if (!town || (name && (town.name !== name || town.seed !== seed))) town = new Town(name ?? HOME, seed); return town; };
++let town = null; export const theTown = (name, seed = '') => { if (!town || (name && (town.name !== name || town.seed !== seed))) town = new Town(name ?? HOME, seed); activate(town); return town; };
+ export { yearOf };

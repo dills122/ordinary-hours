@@ -1,0 +1,180 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium, firefox, webkit } from 'playwright'
+import { garden, relay } from '../examples/worlds.js'
+
+const engine = { chromium, firefox, webkit }[process.env.PW_ENGINE ?? 'chromium']
+const launchOptions = { headless: true, executablePath: process.env.PW_EXECUTABLE_PATH }
+const origin = 'http://localhost:12319'
+const instant = Date.UTC(2026, 0, 4, 22)
+const modules = ['src/index.js', 'src/random.js', 'src/seed.js', 'src/timeline.js', 'examples/worlds.js']
+
+// Intercept the entire test origin. No dev server, real user profile or external traffic.
+async function route(context) {
+  await context.route('**/*', async route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== origin) return route.abort()
+    const path = url.pathname.slice(1)
+    if (modules.includes(path)) {
+      const body = await readFile(new URL('../' + path, import.meta.url))
+      return route.fulfill({ contentType: 'text/javascript', body })
+    }
+    return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Timeline test</title>' })
+  })
+  return context
+}
+
+async function tab(context) {
+  const page = await context.newPage()
+  await page.goto(origin)
+  return page
+}
+
+async function visit(page, key = 'garden', mode = 'persistent') {
+  return page.evaluate(async ({ key, mode, instant }) => {
+    const { openSeed } = await import('/src/index.js')
+    const { garden } = await import('/examples/worlds.js')
+    const handle = await openSeed(key, mode)
+    window.handle = handle
+    return { seed: handle.seed, mode: handle.mode, at: garden(handle.seed).at(instant) }
+  }, { key, mode, instant })
+}
+
+test('persistent seeds survive simultaneous first opens, reloads and a full browser restart', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'living-timeline-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const launch = async () => route(await engine.launchPersistentContext(dir, launchOptions))
+  let context = await launch()
+  try {
+    const pages = await Promise.all(Array.from({ length: 6 }, () => tab(context)))
+    const results = await Promise.all(pages.map(p => visit(p)))
+    const first = results[0]
+    assert.equal(first.mode, 'persistent')
+    for (const result of results) assert.deepEqual(result, first)
+    assert.deepEqual(first.at, garden(first.seed).at(instant))
+    await pages[0].reload()
+    assert.deepEqual(await visit(pages[0]), first)
+    const saved = await pages[0].evaluate(() => new Promise((resolve, reject) => {
+      const open = indexedDB.open('living-timeline:v1')
+      open.onsuccess = () => {
+        const db = open.result
+        const query = db.transaction('seeds').objectStore('seeds').getAll()
+        query.onsuccess = () => resolve(query.result)
+        query.onerror = () => reject(query.error)
+        db.close()
+      }
+      open.onerror = () => reject(open.error)
+    }))
+    assert.deepEqual(saved, [first.seed])
+    await context.close()
+    context = await launch()
+    const page = await tab(context)
+    assert.deepEqual(await visit(page), first)
+    await page.evaluate(() => new Promise((resolve, reject) => {
+      const deletion = indexedDB.deleteDatabase('living-timeline:v1')
+      deletion.onsuccess = () => resolve()
+      deletion.onerror = () => reject(deletion.error)
+      deletion.onblocked = () => reject(new Error('Connection leaked'))
+    }))
+    const next = await visit(page)
+    assert.notEqual(next.seed, first.seed)
+    assert.deepEqual(next.at, garden(next.seed).at(instant))
+  } finally { await context.close() }
+})
+
+test('session seeds survive reload, independent tabs and new sessions get separate seeds', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const context = await route(await browser.newContext())
+  const a = await tab(context), b = await tab(context)
+  const first = await visit(a, 'scene', 'session')
+  assert.equal(first.mode, 'session')
+  await a.reload()
+  assert.deepEqual(await visit(a, 'scene', 'session'), first)
+  assert.notEqual((await visit(b, 'scene', 'session')).seed, first.seed)
+  assert.notEqual((await visit(a, 'scene', 'persistent')).seed, first.seed)
+  await a.close()
+  const c = await tab(context)
+  assert.notEqual((await visit(c, 'scene', 'session')).seed, first.seed)
+})
+
+test('clearing one scene leaves other seeds, user data and existing worlds alone', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const context = await route(await browser.newContext())
+  const a = await tab(context), b = await tab(context)
+  const other = await visit(a, '潮/1')
+  await a.evaluate(() => localStorage.setItem('unrelated', 'keep'))
+  const first = await visit(a)
+  await visit(b)
+  assert.equal(await a.evaluate(() => window.handle.clear()), true)
+  const fresh = await visit(a)
+  assert.notEqual(first.seed, fresh.seed)
+  assert.equal(await b.evaluate(() => window.handle.clear()), false)
+  assert.deepEqual(await visit(b), fresh)
+  assert.deepEqual(await visit(a, '潮/1'), other)
+  assert.equal(await b.evaluate(() => localStorage.getItem('unrelated')), 'keep')
+  assert.deepEqual(first.at, garden(first.seed).at(instant))
+})
+
+test('blocked reads and failed writes fall back explicitly to page memory', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  for (const failure of ['read', 'write']) {
+    const context = await route(await browser.newContext())
+    await context.addInitScript(failure => {
+      if (failure === 'read') {
+        for (const key of ['indexedDB', 'sessionStorage']) {
+          Object.defineProperty(window, key, { get() { throw new DOMException('denied') } })
+        }
+      } else {
+        IDBObjectStore.prototype.put = () => { throw new DOMException('full') }
+        Storage.prototype.setItem = () => { throw new DOMException('full') }
+      }
+    }, failure)
+    const page = await tab(context)
+    const session = await visit(page, 'garden', 'session')
+    assert.equal(session.mode, 'memory')
+    const first = await visit(page)
+    assert.notEqual(first.seed, session.seed)
+    assert.equal(first.mode, 'memory')
+    assert.deepEqual(await visit(page), first)
+    assert.equal(await page.evaluate(() => window.handle.clear()), true)
+    assert.notEqual((await visit(page)).seed, first.seed)
+    await page.reload()
+    assert.notEqual((await visit(page)).seed, first.seed)
+    await context.close()
+  }
+})
+
+test('fixed replay and fresh worlds need no storage permission', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const context = await route(await browser.newContext())
+  const page = await tab(context)
+  const result = await page.evaluate(async time => {
+    const { garden, relay } = await import('/examples/worlds.js')
+    const a = garden()
+    return [a.seed, a.at(time), relay('South').at(time), localStorage.length, sessionStorage.length]
+  }, instant)
+  assert.deepEqual(result, [result[0], garden(result[0]).at(instant), relay('South').at(instant), 0, 0])
+})
+
+test('storage still works without Web Locks and removal errors are visible', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const context = await route(await browser.newContext())
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'locks', { value: undefined })
+    IDBObjectStore.prototype.delete = () => { throw new Error('removal denied') }
+  })
+  const page = await tab(context)
+  const first = await visit(page)
+  assert.equal(first.mode, 'persistent')
+  await assert.rejects(page.evaluate(() => window.handle.clear()), /removal denied/)
+  await page.reload()
+  assert.deepEqual(await visit(page), first)
+})

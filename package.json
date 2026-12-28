@@ -1,0 +1,43 @@
+{
+  "name": "living-timeline",
+  "version": "0.3.0-alpha.1",
+  "description": "Deterministic world timelines for living artwork",
+  "type": "module",
+  "types": "./src/index.d.ts",
+  "exports": "./src/index.js",
+  "files": [
+    "src",
+    "dist",
+    "examples",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "demo": "node examples/inspect.js",
+    "test:generated": "node --test stress/fuzz.test.js stress/properties.test.js stress/machine.test.js stress/seed-machine.test.js",
+    "test:soak": "node --test stress/soak.test.js",
+    "test:browser": "node --test stress/browser.test.js",
+    "check": "npm test && npm run test:generated && npm run test:storage && npm run test:soak && npm run test:browser && npm run test:release",
+    "test:storage": "node --test stress/storage-errors.test.js",
+    "build": "node tools/build.mjs",
+    "prepack": "npm run build",
+    "test:release": "npm run build && node --test stress/release.test.js"
+  },
+  "engines": {
+    "node": ">=20.11"
+  },
+  "private": true,
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "fake-indexeddb": "6.2.9",
+    "fast-check": "4.11.1",
+    "playwright": "1.66.1"
+  },
+  "license": "MIT",
+  "author": "Dylan Steele",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dills122/living-timeline.git"
+  },
+  "homepage": "https://github.com/dills122/living-timeline"
+}
