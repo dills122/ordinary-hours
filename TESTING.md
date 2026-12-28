@@ -1,4 +1,4 @@
-# Living Timeline · Test guide
+# Ordinary Hours · Test guide
 
 ## Readiness for a jam
 

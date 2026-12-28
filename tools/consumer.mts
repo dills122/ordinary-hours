@@ -1,6 +1,6 @@
 import { createWorld, DAY, HOUR, recurring, overnight, seasonalTransition,
   type PlanContext, type EventContext, type SignalContext, type RecurringOptions,
-  type SeasonalTransitionOptions, type Timeline } from 'living-timeline'
+  type SeasonalTransitionOptions, type Timeline } from 'ordinary-hours'
 
 type State = { count: number }
 type Data = { shift: number }

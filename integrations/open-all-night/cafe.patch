@@ -4,7 +4,7 @@ index 42eb24b..9043da2 100644
 +++ b/src/plan.js
 @@ -1,2 +1,3 @@
  // Turns a day into footsteps: where everybody is at every moment, who's carrying what, and what the till says.
-+import { createWorld } from 'living-timeline';
++import { createWorld } from 'ordinary-hours';
  import { weather } from './heavens.js';
 @@ -29,4 +30,6 @@ const both = (a, b) => { const sum = new Map(); for (const x of `${a}, ${b}`.spl
  const cache = new Map();
@@ -66,7 +66,7 @@ index 2cdea7d..5efaa94 100644
 +++ b/src/town.js
 @@ -2,4 +2,5 @@
  // Nothing here knows what's going to happen: patterns.js says what can, the dice say what does, and today depends on yesterday.
-+import { createWorld } from 'living-timeline';
++import { createWorld } from 'ordinary-hours';
  import { dice, setLuck } from './kit.js';
 -import { FIRST, openOn, DAY, H, dateOf, weekday, school, season, special, yearOf, forget } from './almanac.js';
 +import { FIRST, openOn, DAY, START, H, dateOf, weekday, school, season, special, yearOf, forget } from './almanac.js';

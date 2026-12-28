@@ -1,5 +1,5 @@
 // This file belongs to your piece. Change the rules and replace draw() with your renderer.
-const { openWorld, HOUR, MINUTE, SECOND } = LivingTimeline
+const { openWorld, HOUR, MINUTE, SECOND } = OrdinaryHours
 
 async function start() {
   const world = await openWorld({
