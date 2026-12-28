@@ -7,6 +7,22 @@ import { createWorld } from '../src/index.js'
 import * as bundle from '../dist/living-timeline.js'
 import vm from 'node:vm'
 
+test('both browser filenames expose Ordinary Hours and keep the original jam API', async () => {
+  const current = await import('../dist/ordinary-hours.js')
+  assert.deepEqual(Object.keys(current), Object.keys(bundle))
+  for (const extension of ['.js', '.d.ts', '.global.js']) {
+    const read = base => readFile(new URL('../dist/' + base + extension, import.meta.url), 'utf8')
+    const built = await read('ordinary-hours')
+    assert.equal(built, await read('living-timeline'))
+    if (extension === '.global.js') {
+      const context = { structuredClone }
+      vm.runInNewContext(built, context)
+      assert.equal(context.OrdinaryHours, context.LivingTimeline)
+      assert.deepEqual(Object.keys(context.OrdinaryHours).sort(), Object.keys(current))
+    }
+  }
+})
+
 test('the two offline builds expose the same scheduling helpers', async () => {
   const script = await readFile(new URL('../dist/living-timeline.global.js', import.meta.url), 'utf8')
   const global = vm.runInNewContext(script + ';LivingTimeline', { structuredClone })
@@ -27,8 +43,8 @@ test('a returning alpha.1 jam visitor gets the same seed and frame across upgrad
   let runtime = old, starter = old
   await page.route('**/*', async route => {
     const file = new URL(route.request().url()).pathname.slice(1)
-    if (!['index.html', 'world.js', 'living-timeline.global.js'].includes(file)) return route.abort()
-    const folder = file === 'living-timeline.global.js' ? runtime : starter
+    if (!['index.html', 'world.js', 'living-timeline.global.js', 'ordinary-hours.global.js'].includes(file)) return route.abort()
+    const folder = file.endsWith('.global.js') ? runtime : starter
     await route.fulfill({ body: await readFile(new URL(file, folder)),
       contentType: file.endsWith('js') ? 'text/javascript' : 'text/html' })
   })
@@ -45,6 +61,8 @@ test('a returning alpha.1 jam visitor gets the same seed and frame across upgrad
   assert.deepEqual(await visit(), original)
   starter = current
   assert.deepEqual(await visit(), original)
+  assert.match(await page.title(), /Ordinary Hours/)
+  assert.ok(await page.evaluate(() => window.OrdinaryHours === window.LivingTimeline))
   assert.deepEqual(await visit(), original)
   runtime = starter = old
   assert.deepEqual(await visit(), original)

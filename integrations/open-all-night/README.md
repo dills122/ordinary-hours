@@ -29,7 +29,7 @@ These comparisons cover specific seeds, dates and one rendering environment. The
 
 ## Repeat locally
 
-From a fresh clone of Living Timeline, use Node 20.11+ and npm. The following shell commands create two disposable café checkouts side by side, build the baseline, and install a packed copy of this engine in the second checkout.
+From a fresh clone of Ordinary Hours, use Node 20.11+ and npm. The following shell commands create two disposable café checkouts side by side, build the baseline, and install a packed copy of this engine in the second checkout.
 
 ```sh
 npm ci
@@ -43,7 +43,7 @@ git clone --quiet --local "$lab/before" "$lab/after"
 (cd "$lab/before" && npm ci && npm run check)
 git -C "$lab/after" apply "$root/integrations/open-all-night/cafe.patch"
 cp integrations/open-all-night/timeline.test.mjs "$lab/after/tests/"
-(cd "$lab/after" && npm install "$lab"/living-timeline-*.tgz && npm run check)
+(cd "$lab/after" && npm install "$lab"/ordinary-hours-*.tgz && npm run check)
 node integrations/open-all-night/compare.mjs "$lab/before" "$lab/after"
 node integrations/open-all-night/frames.mjs "$lab/before" "$lab/after"
 ```

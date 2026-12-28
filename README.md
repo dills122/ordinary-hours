@@ -1,21 +1,21 @@
-# Living Timeline
+# Ordinary Hours
 
-A small JavaScript engine that answers **“What is happening in this world right now?”** It returns ordinary data. Each piece supplies its own rules, vocabulary and way of drawing the result.
+**A small JavaScript engine for worlds that carry on while you're away.** A café fills up, a shop closes, a watchman makes his rounds. Ask what is happening at a particular time and draw the answer in your own style.
 
 Pass a seed, a starting time and a few rules. Jump to any later instant, rewind or reload and get the same picture. The engine has no runtime dependencies. It runs in modern browsers and Node 20.11+.
 
 ## Try the alpha.4 candidate
 
-Install the candidate tarball from the directory where you saved it.
+Ordinary Hours was previously called Living Timeline. Install the local candidate below. The npm prerelease channel will be `ordinary-hours@next`.
 
 ```sh
-npm install ./living-timeline-0.3.0-alpha.4.tgz
+npm install ./ordinary-hours-0.3.0-alpha.4.tgz
 ```
 
 Use ES modules in Node or a bundler. This shop closes at 21:00, stays closed across midnight and reopens at 07:00.
 
 ```js
-import { createWorld, overnight, HOUR, DAY } from 'living-timeline'
+import { createWorld, overnight, HOUR, DAY } from 'ordinary-hours'
 
 const shop = createWorld({
   seed: 'Library', epoch: 0,
@@ -24,9 +24,9 @@ const shop = createWorld({
 console.log(shop.at(DAY).active[0].progress) // 0.3
 ```
 
-For a browser without a build step, copy `dist/living-timeline.global.js` and read the same exports from `LivingTimeline`. The browser module is `dist/living-timeline.js`. See [schedule helpers](#optional-schedule-helpers) for the new APIs and [changes](CHANGELOG.md) for compatibility.
+For a browser without a build step, copy `dist/ordinary-hours.global.js` and use `OrdinaryHours`. The browser module is `dist/ordinary-hours.js`. See [schedule helpers](#optional-schedule-helpers) for the new APIs and [changes](CHANGELOG.md) for compatibility.
 
-## Existing jam release
+## Existing jam release · Living Timeline
 
 **[Download the jam kit](https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.3/living-timeline-jam-kit-v0.3.0-alpha.3.zip)** · [Prerelease](https://github.com/dills122/living-timeline/releases/tag/v0.3.0-alpha.3) · [MIT license](LICENSE)
 
@@ -39,6 +39,8 @@ npm install https://github.com/dills122/living-timeline/releases/download/v0.3.0
 ```
 
 **Already in the jam?** Stay pinned to your current kit until you need a helper. Alpha.4 preserves the synchronous API, seed keys, event IDs, random draws, alpha.2 world checkpoints and alpha.3 host histories. To test a runtime upgrade, keep your own `world.js`, seed, epoch, day length and rules. Swap just the script or package.
+
+The new kit includes both filename sets. Load one classic script. Both `OrdinaryHours` and `LivingTimeline` point to the same API. Keep your existing site origin and storage keys. For npm projects, update imports to `ordinary-hours` or, after the npm release, keep old imports with `npm install living-timeline@npm:ordinary-hours@0.3.0-alpha.4`.
 
 ## Try the source
 
@@ -149,7 +151,7 @@ Use integer milliseconds for every time and duration. The module exports `SECOND
 The alpha.4 helpers work with the existing planner, rules and signals. The published alpha.3 kit predates them. TypeScript users can import `PlanContext`, `EventContext`, `SignalContext`, `RecurringOptions` and `SeasonalTransitionOptions` as types for standalone callbacks and configuration.
 
 ```js
-import { createWorld, recurring, overnight, seasonalTransition, DAY, HOUR } from 'living-timeline'
+import { createWorld, recurring, overnight, seasonalTransition, DAY, HOUR } from 'ordinary-hours'
 
 const epoch = Date.UTC(2026, 0, 1)
 const rounds = recurring({ from: 22 * HOUR, until: DAY + 5 * HOUR, every: 3 * HOUR })

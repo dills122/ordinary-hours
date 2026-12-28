@@ -1,5 +1,5 @@
 {
-  "name": "living-timeline",
+  "name": "ordinary-hours",
   "version": "0.3.0-alpha.4",
   "description": "Deterministic timelines for generative art and games, with seeded events, replay and optional browser saves",
   "keywords": ["generative-art", "simulation", "timeline", "game-jam", "deterministic"],
@@ -16,6 +16,9 @@
   "files": [
     "src/*.js",
     "src/index.d.ts",
+    "dist/ordinary-hours.js",
+    "dist/ordinary-hours.global.js",
+    "dist/ordinary-hours.d.ts",
     "dist/living-timeline.js",
     "dist/living-timeline.global.js",
     "dist/living-timeline.d.ts",
