@@ -4,15 +4,15 @@
 
 Pass a seed, a starting time and a few rules. Jump to any later instant, rewind or reload and get the same picture. The engine has no runtime dependencies. It runs in modern browsers and Node 20.11+.
 
-## Install the alpha.5 prerelease
+## Install the alpha.6 prerelease
 
 Ordinary Hours was previously called Living Timeline. Pin this version for a jam entry, or install `ordinary-hours@next` to try the newest prerelease.
 
 ```sh
-npm install --save-exact ordinary-hours@0.3.0-alpha.5
+npm install --save-exact ordinary-hours@0.3.0-alpha.6
 ```
 
-The [offline jam kit](https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.5/ordinary-hours-jam-kit-v0.3.0-alpha.5.zip) works without npm. Unzip it, open `index.html` and edit `world.js`.
+The [offline jam kit](https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.6/ordinary-hours-jam-kit-v0.3.0-alpha.6.zip) works without npm. Unzip it, open `index.html` and edit `world.js`.
 
 Use ES modules in Node or a bundler. This shop closes at 21:00, stays closed across midnight and reopens at 07:00.
 
@@ -40,9 +40,9 @@ For a project with a package manager, install the pinned GitHub asset.
 npm install https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.3/living-timeline-0.3.0-alpha.3.tgz
 ```
 
-**Already in the jam?** Stay pinned to your current kit until you need a helper. Alpha.5 preserves the synchronous API, seed keys, event IDs, random draws, alpha.2 world checkpoints and alpha.3 host histories. To test a runtime upgrade, keep your own `world.js`, seed, epoch, day length and rules. Swap just the script or package.
+**Already in the jam?** Stay pinned to your current kit until you need a helper. Alpha.6 preserves the synchronous API, seed keys, event IDs, random draws, alpha.2 world checkpoints and alpha.3 host histories. To test a runtime upgrade, keep your own `world.js`, seed, epoch, day length and rules. Swap just the script or package.
 
-The new kit includes both filename sets. Load one classic script. Both `OrdinaryHours` and `LivingTimeline` point to the same API. Keep your existing site origin and storage keys. For npm projects, update imports to `ordinary-hours` or keep old imports with `npm install --save-exact living-timeline@npm:ordinary-hours@0.3.0-alpha.5`.
+The new kit includes both filename sets. Load one classic script. Both `OrdinaryHours` and `LivingTimeline` point to the same API. Keep your existing site origin and storage keys. For npm projects, update imports to `ordinary-hours` or keep old imports with `npm install --save-exact living-timeline@npm:ordinary-hours@0.3.0-alpha.6`.
 
 ## Try the source
 
@@ -170,7 +170,56 @@ if (status.ok) world.restore(savedPoint)
 else console.warn('Keeping the original save', status.reason)
 ```
 
-A refusal reports `disabled` (no checkpoints configured), `invalid` (malformed record), `checksum`, `format`, `key`, `revision`, `seed`, `epoch`, `dayLength` or `definition` (including initial state or rule structure). `restore` still returns a boolean when checkpoints are enabled. Keep older saves if their rules change. Inspection checks compatibility with the declared definition and cannot see changed callback bodies, external flags or player actions. Alpha.5 does not migrate incompatible saves or record player input.
+A refusal reports `disabled`, `invalid`, `checksum`, `format`, `key`, `revision`, `seed`, `epoch`, `dayLength`, `definition`, `deeds` (conflicting inputs) or `boundary` (different migration baseline). With checkpoints enabled, `restore` returns a boolean. Version changes to callback bodies and external inputs yourself.
+
+## Record a player action
+
+Make each action a named rule. Keep the player's choices in its data so replay can reproduce them. See the [runnable post office](examples/post-office.js).
+
+```js
+const definition = {
+  seed: 'harbour', epoch: 0, initial: { delivery: null },
+  checkpoints: { key: 'post', revision: '1' },
+  rules: {
+    send: { start({ event, cancel, after }) {
+      cancel('deliver')
+      after('deliver', 2 * HOUR, event.data)
+    } },
+    deliver: { start({ state, event }) { state.delivery = event.data } }
+  }
+}
+const world = createWorld(definition)
+const deed = world.record('send', 'Meet me at the pier', 20 * HOUR)
+const checkpoint = world.save()
+const again = createWorld({ ...definition, checkpoint })
+console.log(again.at(22 * HOUR).state.delivery) // Meet me at the pier
+```
+
+- `record(type, data = null, time = clock())` advances through the action and returns a detached `{ id, type, time, data }` entry. Use JSON data. A deed is an attempt. Chance, cooldown and `when` still apply, and rejected attempts stay in the log. The input supplies the payload directly. For guaranteed actions use a rule without filters.
+- Each attempt costs one replay step. Scheduled events at the same time run first, followed by deeds in recording order. Deed IDs use a separate sequence. You can append at the same instant. You cannot backdate before the furthest successful sample or an existing deed, even after rewinding. Wait for asynchronous reads before recording. A failed action leaves state and inputs unchanged.
+- In any `start` hook, `end(id)` immediately runs the active event's end hook once with its new end time. It returns false for a missing ID. The start log keeps the original planned end. `cancel(type, matches?)` removes queued starts of that type and returns the count. The optional synchronous predicate receives a copy of `{ type, time, data, duration }`. Active events, player inputs and plans for ungenerated days are unaffected.
+- Persist `world.deeds` and supply it as `createWorld({ ...definition, deeds })` for full replay. A checkpoint already includes the known log, even when saved during a rewind. For actions recorded since a save, pass the **whole** updated list alongside the checkpoint. A saved prefix must match. Restore on a fresh world before sampling. An incompatible extended checkpoint supplied to the constructor throws to protect the game.
+- With `openWorld`, recording queues an immediate IndexedDB write. Check `await world.flush()` before closing. A storage failure or conflicting write from a stale tab leaves that tab in memory mode. Prefer one writer. For games with their own saves, use `createWorld` and store the checkpoint atomically with the rest of the game.
+
+## Upgrade an existing save
+
+Keep the original save for rollback. On a fresh, checkpoint-enabled `createWorld`, specify the exact source revision. Use a synchronous transform if the state shape changed.
+
+```js
+const revised = { ...definition, initial: { delivery: null, stamps: 0 },
+  checkpoints: { key: 'post', revision: '2' } }
+const upgraded = createWorld(revised)
+const migrated = upgraded.migrate(checkpoint, {
+  from: '1', migrateState: old => ({ ...old, stamps: 0 })
+})
+const nextVisit = createWorld({ ...revised, checkpoint: migrated })
+```
+
+The key, seed, epoch and day length must match. The new rules handle future starts and finishes, including queued work. Active durations, pending payloads and cooldown timestamps survive. The next daily plan runs at the next day boundary. Keep handlers for unfinished work and later deeds. Missing handlers, an unexpected revision or an invalid transform stop migration.
+
+The returned checkpoint pins the state **after** the saved instant. Earlier reads throw, and earlier starts are unavailable in the history. Applied deeds fold into that baseline. Later entries keep their IDs. Retain a migrated checkpoint along with any additional deeds. The baseline survives cache eviction. The log grows between migrations, so budget for its size when saving.
+
+Existing worlds without actions or migrations continue writing the original checkpoint bytes. Extended game saves use a separate browser cache and require alpha.6 or newer.
 
 ## Define the timeline
 
@@ -179,11 +228,11 @@ Use integer milliseconds for every time and duration. The module exports `SECOND
 - **Identity.** A nonempty `seed`, fixed `epoch` and rule version identify a timeline. Use a different seed to generate another world. The epoch is the start of day zero. Choose an earlier date to give the world a past. Queries before it throw.
 - **Clock.** `dayLength` defaults to 24 hours. Set it to any positive integer number of milliseconds. Choose the epoch to shift the daily boundary. The engine uses fixed durations and leaves time zones and daylight saving to the piece.
 - **Initial generation.** `initial` can be plain state or a function of `{ random, pick }` that generates a population, geography or other persistent facts.
-- **Daily rules.** Each key in `rules` names an event type. Set `at` to a single offset from the start of the day or an inclusive pair of offsets within it. Omit it for events triggered only by other rules or the planner. A rule with `at` proposes one event each day.
+- **Daily rules.** Each key in `rules` names an event type. Set `at` to a single offset from the start of the day or an inclusive pair of offsets within it. Omit it for events triggered by other rules, the planner or a player. A rule with `at` proposes one event each day.
 - **Selection.** `cooldown` is the minimum time between accepted starts of this type. `chance` is a probability from 0 to 1, default 1. Next, `data(ctx)` supplies a payload unless one was scheduled explicitly. Finally, `when({ state, active, data, ... })` must return a boolean. A false result rejects the candidate. Selection callbacks receive isolated copies of state.
 - **Lifetime.** `duration` accepts milliseconds or an inclusive pair. `start` runs once upon acceptance. A positive duration also runs `end` at the exact finish. Zero, the default, runs only `start` and leaves an entry in the log. Use this for an instantaneous state change.
 - **Planning.** `plan(ctx)` runs once per day boundary. Use it to loop over a generated population or make several attempts in one day. `after(type, delay, data?, duration?)` schedules a candidate relative to the callback time. The optional fourth argument overrides the duration in milliseconds for this occurrence. Use zero for an instant event. Delay may be zero in `plan` and must be at least 1 ms in `start` or `end`. Earlier events may schedule across any number of days.
-- **Ordering.** At a shared timestamp, finishes run first, then the daily plan, then starts in scheduling order. Daily rules are scheduled in object key order before calls from that day's planner. A start hook gets its own `event` separately from the previously active events. An end hook sees no events that have already finished at that instant.
+- **Ordering.** At a shared timestamp, finishes run first, then the daily plan, then starts in scheduling order, then deeds in recording order. Daily rules are scheduled in object key order before calls from that day's planner. A start hook gets its own `event` separately from the previously active events. An end hook sees no events that have already finished at that instant.
 
 ## Optional schedule helpers
 
@@ -291,10 +340,10 @@ const visitor = createWorld({ ...definition, checkpoint: JSON.parse(json) })
 console.log(visitor.at(501 * DAY).state.arrivals) // 502
 ```
 
-- `save()` requires a successful sample. `restore(point)` adds a compatible point to the cache and returns a boolean. An invalid or incompatible point is ignored. Use checkpoints from a trusted source. The checksum detects accidental changes.
+- `save()` requires a successful sample, action or migration. `restore(point)` adds a compatible point to the cache and returns a boolean. A failed `restore()` leaves the world untouched. Use checkpoints from a trusted source. The checksum detects accidental changes.
 - Identity includes the format, engine version, key, revision, seed, epoch, day length, initial state and rule structure. **Bump `revision` when changing callbacks, inputs or rules.** Function bodies cannot be compared automatically.
 - Keep state and pending event payloads as JSON trees of plain objects, dense arrays, strings, booleans, null and finite numbers. Avoid shared references, cycles, negative zero, undefined values, dates, maps and sets. Unsupported data can make a save throw. The engine encodes its own queue, active events and cooldowns. It recomputes signals on read.
-- A sample can resume at the requested time. A log needs a point **strictly before** its start to include events exactly on the boundary. Reads choose the newest eligible cursor or checkpoint, falling back to the epoch. History reads leave the live cursor alone.
+- A sample can resume at the requested time. After a migration the earliest available cursor is the migration boundary. A log needs a point **strictly before** its start to include events exactly on the boundary. Reads choose the newest eligible cursor or checkpoint, falling back to the epoch. History reads leave the live cursor alone.
 - Keep all lasting effects in engine state. Checkpoints skip past callbacks. A host that builds a separate story archive, like the café adapter, needs its own matching restore strategy before enabling them.
 
 ## Keep a bounded history for a host simulation
@@ -328,9 +377,9 @@ console.log(first, last, harbor.day, harbor.size) // day 364, 32 records
 
 Estimate replay work between checkpoints. Each scheduled day, attempted start and timed ending costs one step. For example, 100 residents with three hour-long outings each day cost about 601 steps per day. At the default 250,000-step limit, allow less than 416 days of catch-up and leave room for follow-up events. Use recent checkpoints for long gaps. Large state objects are expensive to copy for `when` and `data` callbacks.
 
-Forward playback processes only crossed day boundaries and queued starts and finishes. Without checkpoints, cold reads, rewinds and event log queries replay from the epoch. Keep state compact and use the log for occasional inspection. The default limit of 250,000 steps per call catches runaway schedules. Adjust `maxSteps` for a deliberately dense world. Use continuous signals for fast movement.
+Forward playback processes crossed day boundaries, queued starts and finishes, and recorded inputs. Without checkpoints, cold reads, rewinds and event log queries replay from the epoch. Keep state compact and use the log for occasional inspection. The default limit of 250,000 steps per call catches runaway schedules. Adjust `maxSteps` for a deliberately dense world. Use continuous signals for fast movement.
 
-The engine rebuilds history from rules. Changing the rules can change past events. Persisting player input, synchronizing external data and drawing a scene belong to the host.
+The engine rebuilds history from rules and recorded inputs. Use a migration to preserve a game across rule changes. The host owns durable saves, synchronization across devices and drawing the scene.
 
 See [both example definitions](examples/worlds.js) for a rain-driven garden and a relay with a six-hour orbital schedule.
 

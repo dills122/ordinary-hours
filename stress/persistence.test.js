@@ -19,6 +19,38 @@ const options = {
 }
 const open = extra => engine.openWorld({ ...options, ...extra })
 
+test('a player action persists immediately and a stale tab cannot replace it', async t => {
+  setup(t)
+  const a = await open(), stale = await open()
+  stale.at(1000)
+  await stale.flush()
+  const first = a.record('lay', 11, 5)
+  assert.ok(await a.flush())
+  stale.record('lay', 22, 1010)
+  assert.equal(await stale.flush(), false)
+  const b = await open()
+  assert.deepEqual(b.deeds, [first])
+  assert.deepEqual(b.at(1100), a.at(1100))
+  assert.ok(await b.flush())
+  await assert.rejects(open({ deeds: [] }), /game checkpoint/)
+})
+
+test('a supplied migrated save supersedes a plain preview at the new revision', async t => {
+  setup(t)
+  const preview = await open()
+  preview.at(200)
+  await preview.flush()
+  const old = engine.createWorld({ ...options, checkpoints: { ...options.checkpoints, revision: 'old' } })
+  old.at(10)
+  const checkpoint = engine.createWorld(options).migrate(old.save(), {
+    from: 'old', migrateState: () => ({ eggs: 25 })
+  })
+  const game = await open({ checkpoint })
+  assert.equal(game.at(10).state.eggs, 25)
+  assert.ok(await game.flush())
+  assert.equal((await open()).at(10).state.eggs, 25)
+})
+
 test('openWorld uses game time for first visit, reload and implicit reads only', async t => {
   setup(t)
   let time = 25

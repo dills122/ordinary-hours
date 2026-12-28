@@ -1,4 +1,4 @@
-import { accept, remember } from './checkpoint.js'
+import { accept, remember, sameBranch } from './checkpoint.js'
 
 // Keep the existing seed database and its schema untouched. Each operation
 // closes its connection. Read, merge and write in one transaction across tabs.
@@ -57,17 +57,24 @@ export function persistence(key, seed, available) {
       if (!firstVisits.has(id)) firstVisits.set(id, now)
       return firstVisits.get(id)
     },
-    async read(spec) {
+    async read(spec, game) {
+      // Older releases may rewrite their own cache. Keep game saves separate.
+      const games = await attempt(['points', spec.gameIdentity])
+      if (Array.isArray(games) && games.length) return { games: true, points: games }
+      if (game) return { points: [] }
       const rows = await attempt(['points', spec.identity])
-      return Array.isArray(rows) ? rows : []
+      return { points: Array.isArray(rows) ? rows : [] }
     },
     async write(spec, point) {
-      await attempt(['points', spec.identity], rows => {
+      await attempt(['points', point.identity], rows => {
         const points = []
         if (Array.isArray(rows)) {
           for (const row of rows) {
             const valid = accept(spec, row)
-            if (valid) remember(points, valid, spec.keep)
+            if (valid && valid.identity === point.identity &&
+                (point.identity === spec.identity || sameBranch(valid, point))) {
+              remember(points, valid, spec.keep)
+            }
           }
         }
         remember(points, point, spec.keep)

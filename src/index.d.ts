@@ -49,6 +49,18 @@ export interface WorldEvent<Data = unknown> {
   data: Data | null
 }
 export type ActiveEvent<D = unknown> = WorldEvent<D> & { progress: number }
+export interface Deed<D = unknown> {
+  readonly id: string
+  readonly type: string
+  readonly time: number
+  readonly data: D | null
+}
+export interface PendingStart<D = unknown> {
+  type: string
+  time: number
+  data?: D
+  duration?: number
+}
 
 interface Moment<S, D> {
   time: number
@@ -73,18 +85,22 @@ interface Schedule<D> {
 type Context<S, D> = Moment<S, D> & Clock & Choices
 export type PlanContext<S, D = unknown> = Context<S, D> & Schedule<D>
 export type EventContext<S, D = unknown> = PlanContext<S, D> & { event: WorldEvent<D> }
+export type StartContext<S, D = unknown> = EventContext<S, D> & {
+  end(id: string): boolean
+  cancel(type: string, matches?: (item: PendingStart<D>) => boolean): number
+}
 export type SignalContext<S, D = unknown> = Moment<Readonly<S>, D> & Clock
 type Timing = number | readonly [number, number]
 
 export interface Rule<S, D = unknown> {
-  /** Offset from the beginning of each day. Omit to trigger only through after(). */
+  /** Offset from the beginning of each day. Omit to trigger through after() or record(). */
   at?: Timing
   duration?: Timing
   chance?: number
   cooldown?: number
   data?(ctx: Context<Readonly<S>, D>): D
   when?(ctx: Context<Readonly<S>, D> & { data: D | null }): boolean
-  start?(ctx: EventContext<S, D>): void
+  start?(ctx: StartContext<S, D>): void
   end?(ctx: EventContext<S, D>): void
 }
 
@@ -98,6 +114,7 @@ export interface WorldOptions<S, Signals, D = unknown> {
   maxSteps?: number
   checkpoints?: CheckpointOptions
   checkpoint?: Checkpoint
+  deeds?: readonly Deed<D>[]
   initial?: S | ((choices: Choices) => S)
   rules?: Record<string, Rule<S, D>>
   plan?(ctx: PlanContext<S, D>): void
@@ -121,7 +138,7 @@ export interface Checkpoint {
 export type CheckpointStatus =
   | { ok: true }
   | { ok: false, reason: 'disabled' | 'invalid' | 'checksum' | 'format' | 'key' |
-      'revision' | 'seed' | 'epoch' | 'dayLength' | 'definition' }
+      'revision' | 'seed' | 'epoch' | 'dayLength' | 'definition' | 'deeds' | 'boundary' }
 
 export interface ReplayOptions {
   /** Hard cap on total work across all batches. Defaults to maxSteps. */
@@ -142,6 +159,11 @@ export interface World<S, Signals, D = unknown> {
 export interface Timeline<S, Signals, D = unknown> extends World<S, Signals, D> {
   readonly epoch: number
   readonly persistence: 'off' | 'memory' | 'indexeddb'
+  readonly deeds: readonly Deed<D>[]
+  /** Append an input and advance through time. Defaults to the world's clock. */
+  record(type: string, data?: D | null, time?: number): Deed<D>
+  /** Adopt an older revision once on a fresh, checkpoint-enabled createWorld. */
+  migrate<Old = unknown>(point: Checkpoint, options: { from: string, migrateState?: (state: Old) => S }): Checkpoint
   atAsync(time?: number, options?: ReplayOptions): Promise<Snapshot<S, Signals, D>>
   eventsAsync(from: number, to: number, options?: ReplayOptions): Promise<WorldEvent<D>[]>
   /** First accepted start in (last sampled time, last sampled time + within], or null. */

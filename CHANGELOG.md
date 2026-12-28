@@ -1,5 +1,12 @@
 # Changes
 
+## 0.3.0-alpha.6 · Player actions and save migrations
+
+- Record dated player input with `world.record(type, data, time)`. Replay `world.deeds` alongside scheduled events or restore a self-contained game checkpoint. Tied inputs run in recording order after scheduled starts.
+- Use `end(id)` and `cancel(type, predicate?)` in a start hook to finish an active event early or call off queued starts. Input rules can schedule follow-ups with `after()`.
+- Migrate a trusted save into a fresh world with `world.migrate(point, { from, migrateState })`. Keep state, active events, pending work and cooldowns. The new daily plan starts at the next boundary. Missing rules for unfinished work stop migration.
+- Existing worlds retain the original seeds, event IDs, ordering, browser names and checkpoint bytes. Games that record actions or migrate use an extended checkpoint that requires alpha.6. Keep the original save for rollback.
+
 ## 0.3.0-alpha.5 · Game clocks and forecasts
 
 - Pass a synchronous `clock` to `createWorld` or `openWorld` to use game time. Explicit timestamps still take precedence. The default remains `Date.now()`.

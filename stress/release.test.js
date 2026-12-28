@@ -33,6 +33,13 @@ test('the two offline builds expose the same scheduling helpers', async () => {
     assert.equal(w.next('shop', { within: 24 }).start, 46)
     assert.equal(w.inspectCheckpoint(null).reason, 'disabled')
     assert.equal(api.createWorld({ seed: 'game', epoch: 0, clock: () => 17 }).at().time, 17)
+    const options = { seed: 'game', epoch: 0, initial: [], checkpoints: { key: 'kit', revision: '1' },
+      rules: { wave: { duration: 5 } } }
+    const game = api.createWorld(options)
+    game.record('wave', 'hi', 2)
+    const next = api.createWorld({ ...options, checkpoints: { key: 'kit', revision: '2' } })
+    next.migrate(game.save(), { from: '1' })
+    assert.equal(next.at(4).active[0].data, 'hi')
     assert.equal(api.seasonalTransition(99, { start: 98, end: 3, period: 100, fadeIn: 2 }), .5)
   }
 })
