@@ -3,6 +3,35 @@ export const MINUTE: number
 export const HOUR: number
 export const DAY: number
 
+export interface RecurringOptions {
+  /** Positive spacing in milliseconds. */
+  every: number
+  /** Inclusive first offset. Defaults to 0. */
+  from?: number
+  /** Exclusive upper bound. Defaults to DAY. May extend past midnight. */
+  until?: number
+  /** Maximum starts per iteration. Defaults to 10,000. */
+  limit?: number
+}
+/** Reusable offsets for a daily plan. Each iteration starts from the first offset. */
+export function recurring(options: RecurringOptions): Iterable<number>
+
+/** Rule that ends on the following day. Equal offsets give one full day. */
+export function overnight(start: number, end: number, dayLength?: number): { at: number, duration: number }
+
+export interface SeasonalTransitionOptions {
+  start: number
+  end: number
+  /** Time from start to full strength. Defaults to 0. */
+  fadeIn?: number
+  /** Time to return to zero by end. Defaults to fadeIn. */
+  fadeOut?: number
+  /** Set for a fixed repeating cycle. Omit for absolute timestamps. */
+  period?: number
+}
+/** Weight in [0, 1]. With period, start and end are offsets and may wrap. All units are integer milliseconds. */
+export function seasonalTransition(time: number, options: SeasonalTransitionOptions): number
+
 export type SeedMode = 'persistent' | 'session'
 export interface SeedHandle {
   readonly seed: string
@@ -42,7 +71,9 @@ interface Schedule<D> {
 }
 
 type Context<S, D> = Moment<S, D> & Clock & Choices
-type Hook<S, D> = Context<S, D> & Schedule<D> & { event: WorldEvent<D> }
+export type PlanContext<S, D = unknown> = Context<S, D> & Schedule<D>
+export type EventContext<S, D = unknown> = PlanContext<S, D> & { event: WorldEvent<D> }
+export type SignalContext<S, D = unknown> = Moment<Readonly<S>, D> & Clock
 type Timing = number | readonly [number, number]
 
 export interface Rule<S, D = unknown> {
@@ -53,8 +84,8 @@ export interface Rule<S, D = unknown> {
   cooldown?: number
   data?(ctx: Context<Readonly<S>, D>): D
   when?(ctx: Context<Readonly<S>, D> & { data: D | null }): boolean
-  start?(ctx: Hook<S, D>): void
-  end?(ctx: Hook<S, D>): void
+  start?(ctx: EventContext<S, D>): void
+  end?(ctx: EventContext<S, D>): void
 }
 
 export interface WorldOptions<S, Signals, D = unknown> {
@@ -67,8 +98,8 @@ export interface WorldOptions<S, Signals, D = unknown> {
   checkpoint?: Checkpoint
   initial?: S | ((choices: Choices) => S)
   rules?: Record<string, Rule<S, D>>
-  plan?(ctx: Context<S, D> & Schedule<D>): void
-  signals?(ctx: Moment<Readonly<S>, D> & Clock): Signals
+  plan?(ctx: PlanContext<S, D>): void
+  signals?(ctx: SignalContext<S, D>): Signals
 }
 
 export interface CheckpointOptions {

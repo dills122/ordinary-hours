@@ -2,9 +2,31 @@
 
 A small JavaScript engine that answers **“What is happening in this world right now?”** It returns ordinary data. Each piece supplies its own rules, vocabulary and way of drawing the result.
 
-For example, at 22:00 UTC on January 4, the garden named Flint has eight moths visiting its first bloom. The bloom began 30 hours after a shower ended. Arriving at that moment or watching from the beginning produces the same answer.
+Pass a seed, a starting time and a few rules. Jump to any later instant, rewind or reload and get the same picture. The engine has no runtime dependencies. It runs in modern browsers and Node 20.11+.
 
-## Start a jam entry
+## Try the alpha.4 candidate
+
+Install the candidate tarball from the directory where you saved it.
+
+```sh
+npm install ./living-timeline-0.3.0-alpha.4.tgz
+```
+
+Use ES modules in Node or a bundler. This shop closes at 21:00, stays closed across midnight and reopens at 07:00.
+
+```js
+import { createWorld, overnight, HOUR, DAY } from 'living-timeline'
+
+const shop = createWorld({
+  seed: 'Library', epoch: 0,
+  rules: { closed: overnight(21 * HOUR, 7 * HOUR) }
+})
+console.log(shop.at(DAY).active[0].progress) // 0.3
+```
+
+For a browser without a build step, copy `dist/living-timeline.global.js` and read the same exports from `LivingTimeline`. The browser module is `dist/living-timeline.js`. See [schedule helpers](#optional-schedule-helpers) for the new APIs and [changes](CHANGELOG.md) for compatibility.
+
+## Existing jam release
 
 **[Download the jam kit](https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.3/living-timeline-jam-kit-v0.3.0-alpha.3.zip)** · [Prerelease](https://github.com/dills122/living-timeline/releases/tag/v0.3.0-alpha.3) · [MIT license](LICENSE)
 
@@ -16,9 +38,7 @@ For a project with a package manager, install the pinned GitHub asset.
 npm install https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.3/living-timeline-0.3.0-alpha.3.tgz
 ```
 
-Import from `'living-timeline'` in a bundled project, or from `'./living-timeline.js'` alongside the browser module on a web server. The source examples below use relative imports from the repository. There are no runtime dependencies.
-
-**Already in the jam?** Entries pinned to alpha.1 or alpha.2 can stay there. Alpha.3 adds an optional daily history for host simulations. It preserves alpha.2 world checkpoints, the synchronous API, seed keys, timing, event IDs and random draws. To upgrade, keep your seed, epoch, day length and rules. Swap just the browser script or package and keep your own `world.js`.
+**Already in the jam?** Stay pinned to your current kit until you need a helper. Alpha.4 preserves the synchronous API, seed keys, event IDs, random draws, alpha.2 world checkpoints and alpha.3 host histories. To test a runtime upgrade, keep your own `world.js`, seed, epoch, day length and rules. Swap just the script or package.
 
 ## Try the source
 
@@ -123,6 +143,36 @@ Use integer milliseconds for every time and duration. The module exports `SECOND
 - **Lifetime.** `duration` accepts milliseconds or an inclusive pair. `start` runs once upon acceptance. A positive duration also runs `end` at the exact finish. Zero, the default, runs only `start` and leaves an entry in the log. Use this for an instantaneous state change.
 - **Planning.** `plan(ctx)` runs once per day boundary. Use it to loop over a generated population or make several attempts in one day. `after(type, delay, data?, duration?)` schedules a candidate relative to the callback time. The optional fourth argument overrides the duration in milliseconds for this occurrence. Use zero for an instant event. Delay may be zero in `plan` and must be at least 1 ms in `start` or `end`. Earlier events may schedule across any number of days.
 - **Ordering.** At a shared timestamp, finishes run first, then the daily plan, then starts in scheduling order. Daily rules are scheduled in object key order before calls from that day's planner. A start hook gets its own `event` separately from the previously active events. An end hook sees no events that have already finished at that instant.
+
+## Optional schedule helpers
+
+The alpha.4 helpers work with the existing planner, rules and signals. The published alpha.3 kit predates them. TypeScript users can import `PlanContext`, `EventContext`, `SignalContext`, `RecurringOptions` and `SeasonalTransitionOptions` as types for standalone callbacks and configuration.
+
+```js
+import { createWorld, recurring, overnight, seasonalTransition, DAY, HOUR } from 'living-timeline'
+
+const epoch = Date.UTC(2026, 0, 1)
+const rounds = recurring({ from: 22 * HOUR, until: DAY + 5 * HOUR, every: 3 * HOUR })
+const winter = { start: 330 * DAY, end: 8 * DAY, period: 365 * DAY, fadeIn: 3 * DAY, fadeOut: 2 * DAY }
+
+const world = createWorld({
+  seed: 'Library', epoch,
+  rules: {
+    closed: overnight(21 * HOUR, 7 * HOUR),
+    watch: { duration: 90_000 }
+  },
+  plan({ day, after }) {
+    for (const at of rounds) after('watch', at, { shiftDay: day })
+  },
+  signals: ({ time }) => ({ lights: seasonalTransition(time - epoch, winter) })
+})
+```
+
+- **Recurring plans.** `recurring({ every, from = 0, until = DAY, limit = 10_000 })` returns a reusable iterable of integer offsets in `[from, until)`. The example schedules 22:00, 01:00 and 04:00 from a single evening's plan. Each day's loop starts anew. Use `if (day % 3 === 0)` in the planner for every third day. Use your own `until` for short days. A plan is one replay step, so excessive counts fail before iteration. Raise `limit` explicitly for a larger schedule.
+- **Overnight events.** `overnight(start, end, dayLength = DAY)` returns `{ at, duration }` for a rule. Both offsets must fit inside a day with `end <= start`. Equal offsets span a full day. A shift keeps its original ID and progress through midnight. For seeded hours, compute the offsets with `random` in the planner and call `after('closed', at, undefined, duration)` using the returned pair. Omit the daily `at` rule in that case. Events begin at or after the epoch. Include the previous evening in the backstory to start a scene mid-shift.
+- **Seasonal transitions.** `seasonalTransition(time, { start, end, fadeIn = 0, fadeOut = fadeIn, period })` returns a 0–1 weight with smooth fades inside `[start, end)`. The two fade lengths must fit without overlapping. A zero fade gives a hard edge. Without `period`, pass increasing absolute timestamps, for example from `Date.UTC` across a leap year. With a fixed positive period, offsets can wrap through zero. Start must be in `[0, period)`, end in `[0, period]` and the two must differ. The example uses a fictional 365-day cycle. A civil calendar should calculate each year's dates itself.
+
+The helpers use integer milliseconds and draw no random values. Keep existing seed keys and callback order to reproduce an old plan. Bump the checkpoint revision when changing what a painting actually schedules. See [the after-hours example](examples/after-hours.js) for seeded delays and a complete data-only scene.
 
 ## What callbacks receive
 
@@ -241,4 +291,4 @@ The engine rebuilds history from rules. Changing the rules can change past event
 
 See [both example definitions](examples/worlds.js) for a rain-driven garden and a relay with a six-hour orbital schedule.
 
-See [TESTING.md](https://github.com/dills122/living-timeline/blob/v0.3.0-alpha.3/TESTING.md) for randomized checks, browser tests, long runs and failure replay.
+See [TESTING.md](TESTING.md) for randomized checks, browser tests, long runs and failure replay.

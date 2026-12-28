@@ -1,10 +1,10 @@
-# Living Timeline 0.3.0-alpha.3 · Test guide
+# Living Timeline · Test guide
 
 ## Readiness for a jam
 
 The engine fits pieces that can reconstruct their world from a clock, seed and deterministic rules. We verified two original examples and a more demanding port simulation. The design assumes small event queues and compact state. Measure each new piece at its furthest intended date, especially if its rules create thousands of events per day.
 
-The runtime has zero package dependencies. Development tests use fast-check, fake-indexeddb, Playwright and the published alpha.1 tarball pinned in the lockfile. The full suite runs locally. Browser tests intercept a local test origin and create disposable profiles.
+The runtime has zero package dependencies. Development tests use fast-check, fake-indexeddb, Playwright, TypeScript and the published alpha.1 tarball pinned in the lockfile. The full suite runs locally. Browser tests intercept a local test origin and create disposable profiles.
 
 The [café integration](integrations/open-all-night/README.md) compares both timeline data and rendered frames against an independent checkout of the original piece.
 
@@ -29,10 +29,11 @@ PW_ENGINE=webkit npm run test:browser
 | Command | What it checks |
 | --- | --- |
 | `npm test` | Time boundaries, deterministic replay, instance isolation, scene examples, malformed input, portable checkpoints, cancellation and step limits |
-| `npm run test:generated` | Fifteen properties with 300 generated cases each by default. Includes state machines, malformed inputs, interpolation, arbitrary time jumps, log partitions, alpha.1 comparisons and checkpoint round trips |
+| `npm run test:generated` | Twenty properties with 300 generated cases each by default. Includes state machines, malformed inputs, interpolation, arbitrary time jumps, log partitions, alpha.1 comparisons and checkpoint round trips |
 | `npm run test:storage` | Concurrent fallback calls, failed writes, schema conflicts, unavailable storage, first visits, damaged records, out-of-order writes, retention and revision changes |
 | `npm run test:soak` | Each example advances through 3,650 days and 50,000 further frame reads, then rewinds and replays |
 | `npm run test:browser` | Six simultaneous tabs, restart with a persistent profile, tab isolation, reset, stale handles, storage failure, Node/browser agreement and checkpoint reloads |
+| `npm run test:package` | Pack the public files, install offline in a temporary project, compile a strict TypeScript consumer and execute it in Node |
 
 `npm run test:release` builds the ES module and classic script, compares module output with source and opens the jam starter offline in Chromium. The upgrade test loads the actual alpha.1 starter on a fixed clock, swaps only the runtime, upgrades the starter, reloads it, then returns to alpha.1. It compares the visitor seed and displayed frame throughout.
 
@@ -49,6 +50,8 @@ FC_SEED=123 FC_PATH='0:2:1' node --test --test-name-pattern='model-based playbac
 ```
 
 ## What the comparisons mean
+
+- The schedule properties compare recurring offsets to a tick scan, overnight ownership to independent day arithmetic and wrapped seasonal fades to absolute intervals. Generated seeks and restarts use hand-written alpha.1 schedules as their reference. The browser suite also checks the after-hours example across New Year and a reload.
 
 - The port model counts every tick in a small world. It derives docking, departure and delayed mail delivery from accepted arrivals. The real engine jumps between events. Each generated sequence applies 12–32 commands followed by two final comparisons. Commands include rewinding, reopening the world, editing returned data and reading history.
 - The storage model tracks expected seeds separately across keys, modes, replacement handles, tab changes and cleared stores. Native browser tests also exercise transactions and real browser shutdown.
