@@ -13,6 +13,8 @@ Tested against [Open All Night at be295bf](https://github.com/dills122/open-all-
 
 The trial led to `after(type, delay, data, duration)` in the public API. A visitor staying for 20 minutes and a visitor staying for an hour can use one rule.
 
+The alpha.2 trial keeps checkpoints disabled. The café builds its story and receipts in the host as the calendar advances. Resuming only the calendar would skip the callbacks that create those records. A future adapter would need to restore the town and calendar together.
+
 ## Comparison
 
 | Check | Observed result |

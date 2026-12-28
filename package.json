@@ -1,6 +1,6 @@
 {
   "name": "living-timeline",
-  "version": "0.3.0-alpha.1",
+  "version": "0.3.0-alpha.2",
   "description": "Deterministic world timelines for living artwork",
   "type": "module",
   "types": "./src/index.d.ts",
@@ -14,14 +14,15 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "demo": "node examples/inspect.js",
-    "test:generated": "node --test stress/fuzz.test.js stress/properties.test.js stress/machine.test.js stress/seed-machine.test.js",
+    "test:generated": "node --test stress/fuzz.test.js stress/properties.test.js stress/machine.test.js stress/seed-machine.test.js stress/resume.test.js",
     "test:soak": "node --test stress/soak.test.js",
     "test:browser": "node --test stress/browser.test.js",
     "check": "npm test && npm run test:generated && npm run test:storage && npm run test:soak && npm run test:browser && npm run test:release",
-    "test:storage": "node --test stress/storage-errors.test.js",
+    "test:storage": "node --test stress/storage-errors.test.js stress/persistence.test.js",
     "build": "node tools/build.mjs",
     "prepack": "npm run build",
-    "test:release": "npm run build && node --test stress/release.test.js"
+    "test:release": "npm run build && node --test stress/release.test.js",
+    "benchmark": "npm run build && node stress/benchmark.mjs"
   },
   "engines": {
     "node": ">=20.11"
@@ -31,6 +32,7 @@
     "esbuild": "0.28.2",
     "fake-indexeddb": "6.2.9",
     "fast-check": "4.11.1",
+    "living-timeline-alpha1": "https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.1/living-timeline-0.3.0-alpha.1.tgz",
     "playwright": "1.66.1"
   },
   "license": "MIT",

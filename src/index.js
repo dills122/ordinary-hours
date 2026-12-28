@@ -1,6 +1,8 @@
-import { cursor } from './timeline.js'
+import { playback } from './replay.js'
+import { validateOptions } from './checkpoint.js'
 import { choices, draw } from './random.js'
-import { freshSeed } from './seed.js'
+import { freshSeed, openSeed } from './seed.js'
+import { persistence } from './storage.js'
 export { openSeed } from './seed.js'
 
 export const SECOND = 1000
@@ -68,9 +70,30 @@ function prepare(rules, dayLength) {
   return entries
 }
 
-export function createWorld({
-  seed = freshSeed(), epoch, dayLength = DAY, initial = {}, rules = {}, plan, signals, maxSteps = 250_000
-}) {
+export function createWorld(options) {
+  return build(options)
+}
+
+export async function openWorld(options) {
+  if (typeof window === 'undefined') throw new Error('openWorld requires a browser window')
+  const { backstory = 0, dayLength = DAY } = options
+  const checkpoints = validateOptions(options.checkpoints, dayLength)
+  integer(backstory, 'backstory', 0)
+  if (options.epoch !== undefined && options.backstory !== undefined) throw new TypeError('Choose either epoch or backstory')
+  if (options.seed !== undefined && (typeof options.seed !== 'string' || !options.seed.length)) {
+    throw new TypeError('A seed string is required')
+  }
+  const visit = options.seed === undefined ? await openSeed(checkpoints.key) : null
+  const seed = visit?.seed ?? options.seed
+  const storage = persistence(checkpoints.key, seed, visit?.mode !== 'memory')
+  const epoch = options.epoch === undefined ? await storage.firstVisit(backstory) : options.epoch
+  return build({ ...options, checkpoints, seed, epoch }, storage)
+}
+
+function build({
+  seed = freshSeed(), epoch, dayLength = DAY, initial = {}, rules = {}, plan, signals, maxSteps = 250_000,
+  checkpoints, checkpoint
+}, storage) {
   if (typeof seed !== 'string' || !seed.length) throw new TypeError('A seed string is required')
   integer(epoch, 'epoch')
   integer(dayLength, 'dayLength', 1)
@@ -96,33 +119,5 @@ export function createWorld({
   }
 
   const config = { seed, epoch, origin, dayLength, clock, rules: definitions, plan: planner, maxSteps }
-  let live, lastTime
-  function at(time = Date.now()) {
-    const { day, dayProgress, phase, drift } = clock(time)
-    if (!live || time < lastTime) live = cursor(config)
-    try {
-      live.advance(time)
-    } catch (error) {
-      live = undefined // Discard any partial changes made by a failed rule.
-      throw error
-    }
-    lastTime = time
-    const snapshot = { time, day, dayProgress, ...live.snapshot(time) }
-    const channels = sample ? sample({ ...structuredClone(snapshot), phase, drift }) : {}
-    return { ...snapshot, signals: channels }
-  }
-
-  // A separate cursor keeps browsing history independent of the live world.
-  function events(from, to) {
-    clock(from)
-    integer(to, 'to', from)
-    clock(to)
-    const log = []
-    if (to > from) cursor(config).advance(to - 1, event => {
-      if (event.start >= from) log.push(event)
-    })
-    return log
-  }
-
-  return { get seed() { return seed }, at, events }
+  return playback(config, sample, checkpoints, checkpoint, storage)
 }

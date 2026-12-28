@@ -63,10 +63,34 @@ export interface WorldOptions<S, Signals, D = unknown> {
   epoch: number
   dayLength?: number
   maxSteps?: number
+  checkpoints?: CheckpointOptions
+  checkpoint?: Checkpoint
   initial?: S | ((choices: Choices) => S)
   rules?: Record<string, Rule<S, D>>
   plan?(ctx: Context<S, D> & Schedule<D>): void
   signals?(ctx: Moment<Readonly<S>, D> & Clock): Signals
+}
+
+export interface CheckpointOptions {
+  key: string
+  revision: string
+  /** Number of recent samples retained. Default 8. */
+  keep?: number
+  /** Simulated milliseconds between automatic saves. Default one world day. */
+  interval?: number
+}
+export interface Checkpoint {
+  readonly time: number
+  readonly identity: string
+  readonly data: string
+  readonly checksum: number
+}
+export interface ReplayOptions {
+  /** Hard cap on total work across all batches. Defaults to maxSteps. */
+  budget?: number
+  batchSize?: number
+  signal?: { throwIfAborted(): void }
+  onProgress?(progress: { time: number, target: number, steps: number, done: boolean }): void
 }
 
 export type Snapshot<S, Signals, D = unknown> = Moment<S, D> & { signals: Signals }
@@ -77,6 +101,25 @@ export interface World<S, Signals, D = unknown> {
   events(from: number, to: number): WorldEvent<D>[]
 }
 
+export interface Timeline<S, Signals, D = unknown> extends World<S, Signals, D> {
+  readonly epoch: number
+  readonly persistence: 'off' | 'memory' | 'indexeddb'
+  atAsync(time?: number, options?: ReplayOptions): Promise<Snapshot<S, Signals, D>>
+  eventsAsync(from: number, to: number, options?: ReplayOptions): Promise<WorldEvent<D>[]>
+  save(): Checkpoint
+  restore(checkpoint: unknown): boolean
+  flush(): Promise<boolean>
+}
+
 export function createWorld<S extends object = {}, Signals extends object = {}, D = unknown>(
   options: WorldOptions<S, Signals, D>
-): World<S, Signals, D>
+): Timeline<S, Signals, D>
+
+export type OpenWorldOptions<S, Signals, D = unknown> =
+  Omit<WorldOptions<S, Signals, D>, 'epoch' | 'checkpoints'> &
+  { checkpoints: CheckpointOptions } &
+  ({ epoch: number, backstory?: never } | { epoch?: never, backstory?: number })
+
+export function openWorld<S extends object = {}, Signals extends object = {}, D = unknown>(
+  options: OpenWorldOptions<S, Signals, D>
+): Promise<Timeline<S, Signals, D>>
