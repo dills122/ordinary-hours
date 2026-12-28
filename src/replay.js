@@ -1,5 +1,5 @@
 import { cursor } from './timeline.js'
-import { archive, inspect, settings } from './checkpoint.js'
+import { archive, inspect, migrate, portable, settings, validateDeeds } from './checkpoint.js'
 import { integer } from './time.js'
 
 // Pause between bounded batches, including in the middle of a busy timestamp.
@@ -22,16 +22,24 @@ async function replay(work, target, record, maxSteps, options = {}) {
   }
 }
 
-export function playback(config, sample, options, checkpoint, storage) {
+export function playback(config, sample, options, checkpoint, storage, deeds) {
   const { clock, now, maxSteps } = config
+  const journal = { deeds: structuredClone(deeds === undefined ? [] : deeds), explicit: deeds !== undefined, locked: false }
+  config.journal = journal
   const spec = options === undefined ? null : settings(config, options)
   const cache = spec && archive(spec)
   let live, lastTime, busy = false
+  let furthest = config.epoch, readers = 0, writing = false
   let lastSaved, pending = Promise.resolve()
 
   function enabled() {
     if (!cache) throw new Error('Set checkpoints.key and checkpoints.revision to enable checkpoints')
     return cache
+  }
+
+  function checkTime(time) {
+    if (time < journal.base?.time) throw new RangeError('Cannot read before the migration boundary')
+    return clock(time)
   }
 
   function select(time, history = false, isolated = false) {
@@ -40,7 +48,7 @@ export function playback(config, sample, options, checkpoint, storage) {
     if (reusable && (!point || lastTime >= point.time)) {
       return isolated || history ? cursor(config, live.capture()) : live
     }
-    return cursor(config, point ? cache.resume(point) : undefined)
+    return cursor(config, cache?.resume(point))
   }
 
   function store(time, work) {
@@ -54,7 +62,7 @@ export function playback(config, sample, options, checkpoint, storage) {
 
   function save() {
     enabled()
-    if (!live || busy) throw new Error('A successful read is required before saving')
+    if (!live || busy || writing) throw new Error('A successful read is required before saving')
     return store(lastTime, live)
   }
 
@@ -68,13 +76,20 @@ export function playback(config, sample, options, checkpoint, storage) {
   function publish(work, stamp) {
     const snapshot = sampleAt(work, stamp)
     if (storage && (lastSaved === undefined || stamp.time - lastSaved >= spec.interval)) store(stamp.time, work)
-    live = work
-    lastTime = snapshot.time
+    commit(work, stamp.time)
     return snapshot
   }
 
+  function commit(work, time) {
+    live = work
+    lastTime = time
+    furthest = Math.max(furthest, time)
+    journal.locked = true
+  }
+
   function at(time = now()) {
-    const stamp = clock(time)
+    if (writing) throw new Error('World is busy')
+    const stamp = checkTime(time)
     const work = select(time)
     busy = true
     try {
@@ -86,20 +101,24 @@ export function playback(config, sample, options, checkpoint, storage) {
     } finally { busy = false }
     // In the original synchronous API an advance is complete even if sampling
     // signals throws. Keep that cursor so the next read has the same step cost.
-    live = work
-    lastTime = time
+    commit(work, time)
     return sampleAt(work, stamp)
   }
 
   async function atAsync(time = now(), options) {
-    const stamp = clock(time)
+    if (writing) throw new Error('World is busy')
+    const stamp = checkTime(time)
     const work = select(time, false, true)
-    await replay(work, time, undefined, maxSteps, options)
-    return publish(work, stamp)
+    readers++
+    try {
+      await replay(work, time, undefined, maxSteps, options)
+      return publish(work, stamp)
+    } finally { readers-- }
   }
 
   function history(from, to) {
-    clock(from)
+    if (writing) throw new Error('World is busy')
+    checkTime(from)
     if (!Number.isSafeInteger(to) || to < from) throw new RangeError('to must be an integer of at least ' + from)
     clock(to)
     const log = []
@@ -108,48 +127,109 @@ export function playback(config, sample, options, checkpoint, storage) {
   }
   function events(from, to) {
     const { log, record } = history(from, to)
-    if (from < to) select(from, true).advance(to - 1, record)
+    readers++
+    try {
+      if (from < to) select(from, true).advance(to - 1, record)
+    } finally { readers-- }
     return log
   }
   async function eventsAsync(from, to, options) {
     const { log, record } = history(from, to)
-    if (from < to) await replay(select(from, true), to - 1, record, maxSteps, options)
+    readers++
+    try {
+      if (from < to) await replay(select(from, true), to - 1, record, maxSteps, options)
+    } finally { readers-- }
     return log
   }
 
   function next(type, { within } = {}) {
     if (!config.rules.has(type)) throw new Error('Unknown rule ' + type)
     integer(within, 'within', 0)
-    if (!live || busy) throw new Error('A completed read is required before forecasting')
+    if (!live || busy || writing) throw new Error('A completed read is required before forecasting')
     const target = lastTime + within
     clock(target)
     if (!within) return null
     // All starts at lastTime have run. Branch from that exact cursor even
     // without checkpoints, and never publish or save the speculative branch.
     const future = cursor(config, live.capture())
-    return future.advance(target, undefined, undefined, type).event ?? null
+    readers++
+    try {
+      return future.advance(target, undefined, undefined, type).event ?? null
+    } finally { readers-- }
+  }
+
+  function record(type, data = null, time = now()) {
+    if (busy || readers || writing) throw new Error('World is busy')
+    checkTime(time)
+    if (!config.rules.has(type)) throw new Error('Unknown rule ' + type)
+    if (time < furthest || time < journal.deeds.at(-1)?.time) throw new RangeError('Cannot record in the past')
+    const sequence = (journal.base?.sequence ?? 0) + journal.deeds.length + 1
+    integer(sequence, 'deed sequence', 1)
+    const entry = { id: 'deed/' + sequence, type, time, data: structuredClone(data) }
+    portable(entry.data)
+    // Speculate on a private cursor. A failed hook or exhausted step budget
+    // must leave both the committed world and the input log untouched.
+    const work = select(time, false, true)
+    writing = true
+    journal.deeds.push(entry)
+    try {
+      work.advance(time)
+      if (storage) store(time, work)
+      cache?.discardAfter(time)
+      commit(work, time)
+      return structuredClone(entry)
+    } catch (error) {
+      journal.deeds.pop()
+      throw error
+    } finally { writing = false }
+  }
+
+  function migratePoint(point, options) {
+    enabled()
+    if (storage || busy || readers || writing || live || journal.locked) {
+      throw new Error('Migrate into a fresh createWorld with no deeds or checkpoint')
+    }
+    writing = true
+    try {
+      const boundary = migrate(spec, point, options)
+      if (!cache.restore(boundary)) throw new Error('Invalid migrated checkpoint')
+      commit(select(boundary.time), boundary.time)
+      return boundary
+    } finally { writing = false }
   }
 
   const world = {
     get seed() { return config.seed },
     get epoch() { return config.epoch },
     get persistence() { return storage?.mode ?? 'off' },
-    at, events, atAsync, eventsAsync, next, save,
+    get deeds() { return structuredClone(journal.deeds) },
+    at, events, atAsync, eventsAsync, next, record, save, migrate: migratePoint,
     inspectCheckpoint: point => inspect(spec, point),
-    restore: point => enabled().restore(point),
+    restore: point => {
+      if (writing || busy || readers) return false
+      return enabled().restore(point)
+    },
     async flush() {
       if (storage && live && lastSaved !== lastTime) save()
       await pending
       return storage?.mode === 'indexeddb'
     }
   }
+  const game = typeof checkpoint?.identity === 'string' && checkpoint.identity.startsWith('["game/1",')
   function ready() {
-    if (checkpoint !== undefined) enabled().restore(checkpoint)
+    if (checkpoint !== undefined && !enabled().restore(checkpoint) && game) {
+      throw new Error('Invalid or incompatible game checkpoint')
+    }
+    if (!journal.locked && journal.explicit) {
+      validateDeeds(config, journal.deeds)
+      journal.locked = true
+    }
     return world
   }
   if (!storage) return ready()
-  return storage.read(spec).then(points => {
+  return storage.read(spec, game).then(({ points, games }) => {
     for (const point of points) cache.restore(point)
+    if (games && !journal.locked) throw new Error('Invalid or incompatible stored game checkpoint')
     // Only persisted records count toward the save interval. A bundled
     // checkpoint may still need to be saved on this visitor's first read.
     lastSaved = cache.before(Infinity)?.time

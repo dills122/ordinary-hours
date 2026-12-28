@@ -22,7 +22,7 @@ try {
   for (const path of ['src/index.js', 'src/index.d.ts', 'dist/ordinary-hours.global.js',
     'dist/ordinary-hours.js', 'dist/ordinary-hours.d.ts', 'dist/living-timeline.global.js',
     'dist/living-timeline.js', 'dist/living-timeline.d.ts', 'dist/world.js', 'dist/index.html',
-    'examples/after-hours.js', 'LICENSE', 'README.md', 'CHANGELOG.md']) {
+    'examples/after-hours.js', 'examples/post-office.js', 'LICENSE', 'README.md', 'CHANGELOG.md']) {
     assert.ok(files.includes(path), 'Missing ' + path)
   }
   for (const path of files) {

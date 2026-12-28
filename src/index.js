@@ -91,7 +91,7 @@ export async function openWorld(options) {
 
 function build({
   seed = freshSeed(), epoch, dayLength = DAY, initial = {}, rules = {}, plan, signals, maxSteps = 250_000,
-  checkpoints, checkpoint, clock: source
+  checkpoints, checkpoint, clock: source, deeds
 }, storage, now = timeSource(source)) {
   if (typeof seed !== 'string' || !seed.length) throw new TypeError('A seed string is required')
   integer(epoch, 'epoch')
@@ -118,5 +118,5 @@ function build({
   }
 
   const config = { seed, epoch, origin, dayLength, clock, now, rules: definitions, plan: planner, maxSteps }
-  return playback(config, sample, checkpoints, checkpoint, storage)
+  return playback(config, sample, checkpoints, checkpoint, storage, deeds)
 }

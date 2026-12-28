@@ -29,12 +29,12 @@ PW_ENGINE=webkit npm run test:browser
 | Command | What it checks |
 | --- | --- |
 | `npm test` | Time boundaries, deterministic replay, instance isolation, scene examples, malformed input, portable checkpoints, cancellation and step limits |
-| `npm run test:generated` | Generated cases (300 per property by default) cover state machines, malformed inputs, interpolation, arbitrary time jumps, log partitions, alpha.1 comparisons, forecasts and checkpoint round trips against the published alpha.4 |
+| `npm run test:generated` | Generated cases (300 per property by default) cover state machines, malformed inputs, interpolation, arbitrary time jumps, log partitions, alpha.1 comparisons, forecasts and checkpoint round trips against published alpha.4 and alpha.5. A separate mailbox model checks player inputs, ties, cancellation, forecasts and loading earlier saves |
 | `npm run test:storage` | Concurrent fallback calls, failed writes, schema conflicts, unavailable storage, first visits, damaged records, out-of-order writes, retention and revision changes |
 | `npm run test:soak` | Each example advances through 3,650 days and 50,000 further frame reads, then rewinds and replays |
 | `npm run test:browser` | Six simultaneous tabs, restart with a persistent profile, tab isolation, reset, stale handles, storage failure, Node/browser agreement and checkpoint reloads |
 | `npm run test:package` | Pack the public files, install offline in a temporary project, compile a strict TypeScript consumer and execute it in Node |
-| `npm run test:archive -- ./ordinary-hours-0.3.0-alpha.5.tgz` | Check an already packed archive and both browser filenames without rebuilding |
+| `npm run test:archive -- ./ordinary-hours-0.3.0-alpha.6.tgz` | Check an already packed archive and both browser filenames without rebuilding |
 
 `npm run test:release` builds the ES module and classic script, compares module output with source and opens the jam starter offline in Chromium. The upgrade test loads the actual alpha.1 starter on a fixed clock, swaps only the runtime, upgrades the starter, reloads it, then returns to alpha.1. It compares the visitor seed and displayed frame throughout.
 

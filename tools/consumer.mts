@@ -29,7 +29,22 @@ if (frame.state.count !== 2 || frame.signals.lights !== 1 ||
     frame.active[1]?.data?.shift !== 0 || frame.active[0]?.type !== 'closed') {
   throw new Error('Wrong overnight frame')
 }
+const saved = { key: 'harbour', revision: '1' }
+const extra = createWorld<State, {}, Data>({ seed: 's', epoch: 0, checkpoints: saved, initial: { count: 0 },
+  rules: { watch: { start({ cancel, end, state }) {
+    cancel('watch', item => item.data?.shift === 12)
+    if (!end('absent')) state.count++
+  } } }
+})
+const deed = extra.record('watch', { shift: 7 }, 1)
+const next = createWorld<State, {}, Data>({ seed: 's', epoch: 0, checkpoints: { ...saved, revision: '2' } })
+next.migrate<State>(extra.save(), { from: '1', migrateState: old => ({ count: old.count }) })
+if (deed.data?.shift !== 7 || next.at(1).state.count !== 1) throw new Error('Game saves')
 if (false) {
+  // @ts-expect-error deed payloads must match the world
+  world.record('watch', { wrong: 12 })
+  // @ts-expect-error migration transforms must be synchronous
+  next.migrate<State>(extra.save(), { from: '1', migrateState: async state => state })
   // @ts-expect-error forecast horizons use integer milliseconds
   world.next('watch', { within: 'tomorrow' })
   // @ts-expect-error clock callbacks must be synchronous

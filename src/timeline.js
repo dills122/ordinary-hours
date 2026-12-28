@@ -7,11 +7,12 @@ function sample(value, seed, id, key) {
 }
 
 // A cursor holds only the living state and unfinished work. No frame or day log.
-export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, maxSteps }, resume) {
+export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, maxSteps, journal }, resume) {
   const state = resume ? resume.state : structuredClone(origin)
   const active = resume?.active ?? new Map()
   const lastStart = resume?.lastStart ?? new Map()
   const queue = resume?.queue ?? []
+  let applied = resume?.applied ?? 0
   const counts = new Map()
   const daily = [...rules].filter(([, rule]) => rule.at !== undefined)
   let nextDay = resume?.nextDay ?? (plan || daily.length ? epoch : Infinity)
@@ -63,13 +64,46 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
     plan?.({ ...context(time, ['plan', day]), after: scheduler(time, 0) })
   }
 
-  function start({ time, type, data, duration: override }) {
+  function cancel(type, matches) {
+    if (!rules.has(type)) throw new Error('Unknown rule ' + type)
+    if (matches !== undefined && typeof matches !== 'function') throw new TypeError('Expected a predicate')
+    const selected = new Set()
+    for (const item of queue) {
+      if (item.finish || item.type !== type) continue
+      const { time, data, duration } = item
+      const yes = matches === undefined || matches({ type, time, data: structuredClone(data), duration })
+      if (typeof yes !== 'boolean') {
+        if (typeof yes?.then === 'function') Promise.resolve(yes).catch(() => {})
+        throw new TypeError('Cancellation predicate must return a boolean')
+      }
+      if (yes) selected.add(item)
+    }
+    let kept = 0
+    for (const item of queue) if (!selected.has(item)) queue[kept++] = item
+    queue.length = kept
+    return selected.size
+  }
+
+  function end(id, time) {
+    const event = active.get(id)
+    if (!event) return false
+    const index = queue.findIndex(item => item.finish?.id === id)
+    if (index < 0) return false
+    queue.splice(index, 1)
+    finish({ ...event, end: time })
+    return true
+  }
+
+  function start({ time, type, data, duration: override, id: deedId }) {
     const rule = rules.get(type)
     if (time !== lastTime) counts.clear()
     lastTime = time
-    const index = counts.get(type) ?? 0
-    counts.set(type, index + 1)
-    const id = time + '/' + index + '/' + type
+    let id = deedId
+    if (id === undefined) {
+      const index = counts.get(type) ?? 0
+      counts.set(type, index + 1)
+      id = time + '/' + index + '/' + type
+    }
     if (lastStart.has(type) && time - lastStart.get(type) < rule.cooldown) return
     if (rule.chance < 1 && draw(seed, id, 'chance') >= rule.chance) return
     // Only accepted start/end hooks and the planner can write to living state.
@@ -85,7 +119,8 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
     const duration = override ?? sample(rule.duration, seed, id, 'duration')
     const event = { id, type, start: time, end: time + duration, data }
     lastStart.set(type, time)
-    rule.start?.({ ...context(time, ['start', id]), event: structuredClone(event), after: scheduler(time, 1) })
+    rule.start?.({ ...context(time, ['start', id]), event: structuredClone(event),
+      after: scheduler(time, 1), cancel, end: target => end(target, time) })
     if (duration > 0) {
       active.set(id, event)
       enqueue({ time: event.end, finish: event })
@@ -104,7 +139,8 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
     let steps = 0
     while (true) {
       const next = queue[0]
-      const time = Math.min(nextDay, next?.time ?? Infinity)
+      const deed = journal.deeds[applied]
+      const time = Math.min(nextDay, next?.time ?? Infinity, deed?.time ?? Infinity)
       if (time > until) return { done: true, steps, time: until }
       if (steps === slice) return { done: false, steps, time }
       if (++steps > maxSteps) {
@@ -116,7 +152,11 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
         nextDay += dayLength
         beginDay(time)
       } else {
-        const event = start(queue.shift())
+        // Ends, planning, ordinary starts, then deeds in their recorded order.
+        // Keep the journal separate so new input can follow a same-day save.
+        const scheduled = next?.time === time
+        if (!scheduled) applied++
+        const event = start(scheduled ? queue.shift() : structuredClone(deed))
         if (event) {
           if (event.type === findType) return { done: true, steps, time, event }
           record?.(event)
@@ -124,8 +164,8 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
       }
     }
   }
-  // Only expose completed samples. All future starts are strictly later, so
-  // counts and lastTime (the ID counters for ties) restart empty on restore.
-  const capture = () => structuredClone({ state, active, lastStart, queue, nextDay })
+  // All scheduled starts at the sampled time ran. Additional deeds have
+  // independent IDs, so ordinary tie counters can restart empty on restore.
+  const capture = () => structuredClone({ state, active, lastStart, queue, nextDay, applied })
   return { advance, capture, snapshot: time => structuredClone({ state, active: visible(time) }) }
 }

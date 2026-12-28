@@ -43,6 +43,49 @@ async function visit(page, key = 'garden', mode = 'persistent') {
   }, { key, mode, instant })
 }
 
+test('record, reload, migrate, reload again and deliver just once in IndexedDB', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const page = await tab(await route(await browser.newContext()))
+  async function play(stage) {
+    return page.evaluate(async stage => {
+      const { createWorld, openWorld } = await import('/src/index.js')
+      const config = {
+        seed: 'letter', epoch: 0, checkpoints: { key: 'mail', revision: '1', keep: 1 },
+        initial: { received: [] },
+        rules: {
+          send: { start({ after, cancel, event }) { cancel('post'); after('post', 7, event.data) } },
+          post: { start({ state, event }) { state.received.push(event.data) } }
+        }
+      }
+      const next = { ...config, checkpoints: { ...config.checkpoints, revision: '2' } }
+      if (stage === 0) {
+        const w = await openWorld(config)
+        w.record('send', 'draft', 0)
+        w.record('send', 'final', 2)
+        return w.flush()
+      }
+      if (stage === 1) {
+        const w = await openWorld(config)
+        w.at(5)
+        const checkpoint = createWorld(next).migrate(w.save(), { from: '1' })
+        const fresh = await openWorld({ ...next, checkpoint })
+        fresh.at(6)
+        return fresh.flush()
+      }
+      const w = await openWorld(next)
+      const before = w.at(8).state
+      const after = w.at(15).state
+      return [before.received, after.received, await w.flush()]
+    }, stage)
+  }
+  assert.ok(await play(0))
+  await page.reload()
+  assert.ok(await play(1))
+  await page.reload()
+  assert.deepEqual(await play(2), [[], ['final'], true])
+})
+
 test('overnight schedules and a seasonal wrap match Node after a browser reload', async t => {
   const { afterHours } = await import('../examples/after-hours.js')
   const browser = await engine.launch(launchOptions)
