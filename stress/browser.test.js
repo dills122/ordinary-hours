@@ -10,7 +10,7 @@ const engine = { chromium, firefox, webkit }[process.env.PW_ENGINE ?? 'chromium'
 const launchOptions = { headless: true, executablePath: process.env.PW_EXECUTABLE_PATH }
 const origin = 'http://localhost:12319'
 const instant = Date.UTC(2026, 0, 4, 22)
-const modules = ['src/index.js', 'src/time.js', 'src/random.js', 'src/seed.js', 'src/timeline.js', 'src/replay.js', 'src/checkpoint.js', 'src/storage.js', 'src/history.js', 'examples/worlds.js', 'examples/after-hours.js']
+const modules = ['src/index.js', 'src/time.js', 'src/random.js', 'src/seed.js', 'src/timeline.js', 'src/replay.js', 'src/checkpoint.js', 'src/cooldown.js', 'src/storage.js', 'src/history.js', 'examples/worlds.js', 'examples/after-hours.js']
 
 // Intercept the entire test origin. No dev server, real user profile or external traffic.
 async function route(context) {
@@ -42,6 +42,34 @@ async function visit(page, key = 'garden', mode = 'persistent') {
     return { seed: handle.seed, mode: handle.mode, at: garden(handle.seed).at(instant) }
   }, { key, mode, instant })
 }
+
+test('resident cooldowns and narrow reads survive an IndexedDB reload', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const page = await tab(await route(await browser.newContext()))
+  async function play(time) {
+    return page.evaluate(async time => {
+      const { openWorld } = await import('/src/index.js')
+      const w = await openWorld({
+        seed: 'doors', epoch: 0, checkpoints: { key: 'doors', revision: 'v1' },
+        initial: { door: { May: true, Otto: true }, visits: [] },
+        rules: { visit: {
+          cooldown: { every: 10, by: ({ data }) => data.who },
+          when: ({ data, read }) => read('door', data.who),
+          start({ state, event }) { state.visits.push(event.data.who) }
+        } }
+      })
+      w.record('visit', { who: 'May' }, time)
+      if (time) w.record('visit', { who: 'Otto' }, time)
+      return [w.at(time).state.visits, await w.flush()]
+    }, time)
+  }
+  assert.deepEqual(await play(0), [['May'], true])
+  await page.reload()
+  assert.deepEqual(await play(9), [['May', 'Otto'], true])
+  await page.reload()
+  assert.deepEqual(await play(10), [['May', 'Otto', 'May'], true])
+})
 
 test('record, reload, migrate, reload again and deliver just once in IndexedDB', async t => {
   const browser = await engine.launch(launchOptions)

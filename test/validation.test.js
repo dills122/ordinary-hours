@@ -44,6 +44,22 @@ test('a chain cannot schedule an event outside the safe time range', () => {
   assert.throws(() => world.at(Number.MAX_SAFE_INTEGER), RangeError)
 })
 
+test('invalid times never trigger coercion in a migration boundary check', () => {
+  const cfg = { seed: 's', epoch: 0, checkpoints: { key: 'town', revision: '1' } }
+  const original = createWorld(cfg)
+  original.at(5)
+  const updated = createWorld({ ...cfg, checkpoints: { key: 'town', revision: '2' } })
+  updated.migrate(original.save(), { from: '1' })
+  for (const game of [original, updated]) {
+    const point = game.save()
+    for (const value of [{ toString: 0 }, Symbol(), { valueOf() { throw Error('unexpected coercion') } }]) {
+      assert.throws(() => game.at(value), RangeError)
+      assert.throws(() => game.events(value, 10), RangeError)
+    }
+    assert.deepEqual(game.save(), point)
+  }
+})
+
 test('a runaway recurrence fails with guidance instead of hanging the renderer', () => {
   const world = createWorld({
     ...options, maxSteps: 10,

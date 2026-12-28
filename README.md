@@ -4,6 +4,8 @@
 
 Pass a seed, a starting time and a few rules. Jump to any later instant, rewind or reload and get the same picture. The engine has no runtime dependencies. It runs in modern browsers and Node 20.11+.
 
+The alpha.7 source adds [per-resident cooldowns and selective reads](#share-a-rule-across-a-town). To try it from this checkout, run `npm ci` and `npm pack`, then install the resulting archive in your game.
+
 ## Install the alpha.6 prerelease
 
 Ordinary Hours was previously called Living Timeline. Pin this version for a jam entry, or install `ordinary-hours@next` to try the newest prerelease.
@@ -219,7 +221,34 @@ The key, seed, epoch and day length must match. The new rules handle future star
 
 The returned checkpoint pins the state **after** the saved instant. Earlier reads throw, and earlier starts are unavailable in the history. Applied deeds fold into that baseline. Later entries keep their IDs. Retain a migrated checkpoint along with any additional deeds. The baseline survives cache eviction. The log grows between migrations, so budget for its size when saving.
 
-Existing worlds without actions or migrations continue writing the original checkpoint bytes. Extended game saves use a separate browser cache and require alpha.6 or newer.
+Existing definitions without actions or migrations continue writing the original checkpoint bytes. Extended game saves use a separate browser cache and require alpha.6 or newer. Definitions with keyed cooldowns require alpha.7.
+
+## Share a rule across a town
+
+Each resident can visit once every two days. A closed door rejects a visit and leaves that resident's timer untouched.
+
+```js
+const street = createWorld({
+  seed: 'harbour', epoch: 0,
+  initial: { people: { May: { home: true }, Otto: { home: true }, Len: { home: true } } },
+  plan({ state, after }) {
+    for (const who of Object.keys(state.people)) after('visit', 9 * HOUR, { who })
+  },
+  rules: {
+    visit: {
+      cooldown: { every: 2 * DAY, by: ({ data }) => data.who },
+      when: ({ read, data }) => read('people', data.who, 'home') === true
+    }
+  }
+})
+console.log(street.events(0, 6 * DAY).length) // 9 visits, three per resident
+```
+
+- **Selecting state.** In `when` and `data`, `read(...path)` follows own properties using strings or integer indexes. Missing fields yield `undefined`. Objects and arrays are detached copies. Each call reads the current world independently of edits to a callback's local copy. Keep paths narrow in busy rules. Destructuring `state` still creates a full private copy, even if you access just one field. Accessing `active` copies the visible events.
+- **Choosing a key.** `every` is a positive integer in milliseconds. `by({ type, time, data })` runs synchronously on a detached payload after chance and data generation, before `when`. Return a stable nonempty string or safe integer. Numeric and string keys are distinct. Only accepted starts advance the timer. Attempts at the same instant follow normal event order. Integer cooldowns still apply to the entire rule.
+- **Saving.** Each keyed rule retains one timestamp per distinct accepted key. Use a stable resident ID, never a unique visit ID. Bump the checkpoint revision when changing rules or key logic. Migration preserves keyed times for the same rule name, even when `every` changes. Use a new rule name for unrelated keys. Switching from a global timer to keys starts with no per-resident history. Switching back uses the latest accepted start across all keys.
+
+TypeScript exports `SelectionContext<S, D>` and `KeyedCooldown<D>`. Run `npm run benchmark:town` to compare your machine with alpha.6.
 
 ## Define the timeline
 
@@ -229,7 +258,7 @@ Use integer milliseconds for every time and duration. The module exports `SECOND
 - **Clock.** `dayLength` defaults to 24 hours. Set it to any positive integer number of milliseconds. Choose the epoch to shift the daily boundary. The engine uses fixed durations and leaves time zones and daylight saving to the piece.
 - **Initial generation.** `initial` can be plain state or a function of `{ random, pick }` that generates a population, geography or other persistent facts.
 - **Daily rules.** Each key in `rules` names an event type. Set `at` to a single offset from the start of the day or an inclusive pair of offsets within it. Omit it for events triggered by other rules, the planner or a player. A rule with `at` proposes one event each day.
-- **Selection.** `cooldown` is the minimum time between accepted starts of this type. `chance` is a probability from 0 to 1, default 1. Next, `data(ctx)` supplies a payload unless one was scheduled explicitly. Finally, `when({ state, active, data, ... })` must return a boolean. A false result rejects the candidate. Selection callbacks receive isolated copies of state.
+- **Selection.** A numeric `cooldown` sets the minimum time between accepted starts of this type. `chance` is a probability from 0 to 1, default 1. Next, `data(ctx)` supplies a payload unless one was scheduled explicitly. A keyed cooldown checks the resolved payload here. Finally, `when({ read, state, active, data, ... })` must return a boolean. A false result rejects the candidate.
 - **Lifetime.** `duration` accepts milliseconds or an inclusive pair. `start` runs once upon acceptance. A positive duration also runs `end` at the exact finish. Zero, the default, runs only `start` and leaves an entry in the log. Use this for an instantaneous state change.
 - **Planning.** `plan(ctx)` runs once per day boundary. Use it to loop over a generated population or make several attempts in one day. `after(type, delay, data?, duration?)` schedules a candidate relative to the callback time. The optional fourth argument overrides the duration in milliseconds for this occurrence. Use zero for an instant event. Delay may be zero in `plan` and must be at least 1 ms in `start` or `end`. Earlier events may schedule across any number of days.
 - **Ordering.** At a shared timestamp, finishes run first, then the daily plan, then starts in scheduling order, then deeds in recording order. Daily rules are scheduled in object key order before calls from that day's planner. A start hook gets its own `event` separately from the previously active events. An end hook sees no events that have already finished at that instant.
@@ -375,7 +404,7 @@ console.log(first, last, harbor.day, harbor.size) // day 364, 32 records
 
 ## Scope and cost
 
-Estimate replay work between checkpoints. Each scheduled day, attempted start and timed ending costs one step. For example, 100 residents with three hour-long outings each day cost about 601 steps per day. At the default 250,000-step limit, allow less than 416 days of catch-up and leave room for follow-up events. Use recent checkpoints for long gaps. Large state objects are expensive to copy for `when` and `data` callbacks.
+Estimate replay work between checkpoints. Each scheduled day, attempted start and timed ending costs one step. For example, 100 residents with three hour-long outings each day cost about 601 steps per day. At the default 250,000-step limit, allow less than 416 days of catch-up and leave room for follow-up events. Use recent checkpoints for long gaps and `read(...path)` for frequent checks on individual residents.
 
 Forward playback processes crossed day boundaries, queued starts and finishes, and recorded inputs. Without checkpoints, cold reads, rewinds and event log queries replay from the epoch. Keep state compact and use the log for occasional inspection. The default limit of 250,000 steps per call catches runaway schedules. Adjust `maxSteps` for a deliberately dense world. Use continuous signals for fast movement.
 

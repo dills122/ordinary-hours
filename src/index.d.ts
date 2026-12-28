@@ -92,14 +92,32 @@ export type StartContext<S, D = unknown> = EventContext<S, D> & {
 export type SignalContext<S, D = unknown> = Moment<Readonly<S>, D> & Clock
 type Timing = number | readonly [number, number]
 
+type Field<T, P extends (string | number)[]> =
+  P extends [infer K, ...infer Rest extends (string | number)[]]
+    ? T extends unknown ? K extends keyof T ? Field<T[K], Rest> : undefined : never
+    : T
+
+export type SelectionContext<S, D = unknown> = Context<Readonly<S>, D> & {
+  /** Detached value at an own-property path, or undefined when absent. */
+  read(): S
+  read<K extends keyof S & (string | number), P extends (string | number)[]>(key: K, ...path: P): Field<S[K], P> | undefined
+}
+
+export interface KeyedCooldown<D = unknown> {
+  /** Positive integer milliseconds between accepted starts with the same key. */
+  every: number
+  /** Use a stable, nonempty string or safe integer. */
+  by(ctx: { type: string, time: number, data: D | null }): string | number
+}
+
 export interface Rule<S, D = unknown> {
   /** Offset from the beginning of each day. Omit to trigger through after() or record(). */
   at?: Timing
   duration?: Timing
   chance?: number
-  cooldown?: number
-  data?(ctx: Context<Readonly<S>, D>): D
-  when?(ctx: Context<Readonly<S>, D> & { data: D | null }): boolean
+  cooldown?: number | KeyedCooldown<D>
+  data?(ctx: SelectionContext<S, D>): D
+  when?(ctx: SelectionContext<S, D> & { data: D | null }): boolean
   start?(ctx: StartContext<S, D>): void
   end?(ctx: EventContext<S, D>): void
 }

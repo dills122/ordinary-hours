@@ -1,5 +1,13 @@
 # Changes
 
+## 0.3.0-alpha.7 · Larger towns and per-resident cooldowns
+
+- `when` and `data` now copy the town and active events only on access. Use `read('people', id, 'home')` for a detached field or record without copying unrelated state.
+- Share a rule across residents with `cooldown: { every: 2 * DAY, by: ({ data }) => data.who }`. Each accepted visit starts a separate timer for its key. Numeric cooldowns retain the original shared behavior and save bytes.
+- Keyed timers survive checkpoints, rewinds, actions and revision upgrades. Give changed rules a new revision. A numeric timer cannot identify a resident, so switching to keys starts fresh per-resident timers. Switching back carries the most recent accepted start.
+- Added a reproducible ten-day town benchmark against the published alpha.6 package with a full-state control and equivalent per-resident visit schedules.
+- Invalid timestamps now raise the expected range error without coercing objects during the migration boundary check.
+
 ## 0.3.0-alpha.6 · Player actions and save migrations
 
 - Record dated player input with `world.record(type, data, time)`. Replay `world.deeds` alongside scheduled events or restore a self-contained game checkpoint. Tied inputs run in recording order after scheduled starts.
