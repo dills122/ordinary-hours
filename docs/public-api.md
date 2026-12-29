@@ -1,6 +1,6 @@
 # Review a public API change
 
-The [1.x baseline](../api/1.x.md) records the root, `ordinary-hours/helpers`, `ordinary-hours/testing` and both browser filenames. The [compatibility policy](compatibility-policy.md) freezes the 1.0 API at RC1. Keep alpha.9 pinned for the separate replay and save comparisons.
+The [1.x baseline](../api/1.x.md) records the root, `ordinary-hours/helpers`, `ordinary-hours/testing` and both browser filenames. The [compatibility policy](compatibility-policy.md) preserves the RC1 runtime API. The only planned declaration difference before 1.0 is the [world options correction](upgrading.md#typescript-from-rc1). Keep alpha.9 pinned for the separate replay and save comparisons.
 
 ## Check a release
 
@@ -14,19 +14,26 @@ The report includes local types used by public generics and preserves overload o
 
 ## Verify the first stable release
 
-From the prepared 1.0.0 checkout, check the published RC1 package and the exact stable archive against the same baseline. Use Node 24 after `npm ci` and pass the path to the archive from the [release rehearsal](../RELEASING.md#rehearse). Stop on the first failure.
+From the prepared 1.0.0 checkout with the RC1 tag available, check the published RC1 package against the tag and compare it with the stable build. Use Node 24 after `npm ci` and pass the path to the archive from the [release rehearsal](../RELEASING.md#rehearse). Stop on the first failure.
 
 ```sh
+npm run test:api
 prior=$(mktemp -d)
 npm install --prefix "$prior" --ignore-scripts --no-save --no-package-lock ordinary-hours@1.0.0-rc.1
 node --input-type=module - "$prior/node_modules/ordinary-hours" <<'JS'
-import { checkPublicApi } from './tools/public-api.mjs'
-await checkPublicApi(process.argv[2])
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { apiChanges, declarations, publicApi } from './tools/public-api.mjs'
+const rc1 = await publicApi(process.argv[2])
+const tagged = execFileSync('git', ['show', 'v1.0.0-rc.1:src/index.d.ts'], { encoding: 'utf8' })
+assert.equal(rc1['ordinary-hours types'], declarations(tagged))
+assert.deepEqual(apiChanges(rc1, await publicApi('.')), ['ordinary-hours types'])
 JS
+git diff v1.0.0-rc.1 -- src/index.d.ts api/1.x.md
 npm run test:archive -- ./ordinary-hours-1.0.0.tgz
 ```
 
-The package version, npm channel and bundle version banners can change without affecting the API. Both checks must pass with the same report. If the public surface differs, stop and review the difference before tagging. Keep the RC1 baseline intact during promotion.
+The package version, npm channel and bundle version banners can change without affecting the API. Review the declaration diff for the shared provider requirements in `WorldOptions` and `OpenWorldOptions` and the report heading change. Both browser modules must match their own package declarations. Stop for any other change. The stable checkout and archive must both match the 1.x baseline.
 
 ## Change the contract deliberately
 

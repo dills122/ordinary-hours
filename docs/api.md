@@ -41,7 +41,7 @@ A frame read advances or rewinds the live sample. Logs, traces and forecasts lea
 
 Use `initial` for starting state, `rules` for named events, `plan` for a daily schedule and `signals` for values computed on each frame. Keep callbacks synchronous and deterministic. Change state only in `plan`, `start` and `end`.
 
-In TypeScript, prefer inference from `initial` and `signals`. Omitting either gives you an empty object for that part of the frame, even if an explicit type promises fields. For a shared definition, see [how to require both providers](cookbook.md#type-a-reusable-world-definition).
+In TypeScript, prefer inference from `initial` and `signals`. Each defaults independently to an empty object. The 1.0 declarations let you omit each option only when `{}` fits its type. For example, `createWorld<{ count: number }>({ epoch: 0, initial: { count: 0 } })` needs no signals. This also applies to `openWorld` and shared definitions. See the [typed recipe](cookbook.md#type-a-reusable-world-definition) for the published RC1 workaround.
 
 | Rule option | Meaning |
 | --- | --- |

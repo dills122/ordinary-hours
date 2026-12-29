@@ -1,6 +1,6 @@
 # The 1.x compatibility policy
 
-Ordinary Hours preserves the [public API](../api/1.x.md), deterministic playback and compatible saves throughout 1.x. The 1.0 API is frozen at [1.0.0-rc.1](https://github.com/dills122/ordinary-hours/releases/tag/v1.0.0-rc.1). We also keep the published alpha.9 package as a reference for single-reader playback and saves. Earlier alpha releases keep their original downloads.
+Ordinary Hours preserves the [public API](../api/1.x.md), deterministic playback and compatible saves throughout 1.x. The 1.0 baseline follows [1.0.0-rc.1](https://github.com/dills122/ordinary-hours/releases/tag/v1.0.0-rc.1) with one [pre-release TypeScript correction](upgrading.md#typescript-from-rc1) for required world providers. The runtime API stays fixed at RC1. We also keep the published alpha.9 package as a reference for single-reader playback and saves. Earlier alpha releases keep their original downloads.
 
 ## What stays compatible
 

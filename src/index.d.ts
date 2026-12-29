@@ -155,21 +155,31 @@ export interface Rule<S, D = unknown> {
   end?(ctx: EndContext<S, D>): void
 }
 
-export interface WorldOptions<S, Signals, D = unknown> {
+interface WorldDefinition<S, Signals, D> {
   seed?: string
-  /** First day boundary in integer milliseconds on this world's clock. */
-  epoch: number
   /** Supplies omitted at/atAsync times and the first visit for openWorld. Defaults to Date.now. */
   clock?: () => number
   dayLength?: number
   maxSteps?: number
-  checkpoints?: CheckpointOptions
   checkpoint?: Checkpoint
   deeds?: readonly Deed<D>[]
   initial?: S | ((choices: Choices) => S)
   rules?: Record<string, Rule<S, D>>
   plan?(ctx: PlanContext<S, D>): void
   signals?(ctx: SignalContext<S, D>): Signals
+}
+
+// Only require providers whose empty runtime default would be invalid.
+// Record checks presence and excludes undefined even without exact optional
+// properties. WorldDefinition supplies the contextual types and inference.
+type WorldSettings<S, Signals, D> = WorldDefinition<S, Signals, D> & Record<
+  ({} extends S ? never : 'initial') | ({} extends Signals ? never : 'signals'), {}
+>
+
+export type WorldOptions<S, Signals, D = unknown> = WorldSettings<S, Signals, D> & {
+  /** First day boundary in integer milliseconds on this world's clock. */
+  epoch: number
+  checkpoints?: CheckpointOptions
 }
 
 export interface CheckpointOptions {
@@ -239,7 +249,7 @@ export function createWorld<S extends object = {}, Signals extends object = {}, 
 ): Timeline<S, Signals, D>
 
 export type OpenWorldOptions<S, Signals, D = unknown> =
-  Omit<WorldOptions<S, Signals, D>, 'epoch' | 'checkpoints'> &
+  WorldSettings<S, Signals, D> &
   { checkpoints: CheckpointOptions } &
   ({ epoch: number, backstory?: never } | { epoch?: never, backstory?: number })
 

@@ -146,7 +146,9 @@ When a failure shrinks to a small example, turn it into a fixed regression test 
 
 ### Release checks
 
-For 1.0.0, [check the published RC1 package and the stable archive](https://github.com/dills122/ordinary-hours/blob/main/docs/public-api.md#verify-the-first-stable-release) against the same API report. Keep the alpha.9 replay and save checks in place as a separate test of behavior.
+For 1.0.0, [compare the published RC1 package with the stable build](https://github.com/dills122/ordinary-hours/blob/main/docs/public-api.md#verify-the-first-stable-release). Review the required world providers as the only declaration change. The stable archive must match the 1.x report. Keep the alpha.9 replay and save checks in place as a separate test of behavior.
+
+`npm run test:package` checks [typed world definitions](https://github.com/dills122/ordinary-hours/blob/main/tools/consumer-providers.mts) and a [generated matrix](https://github.com/dills122/ordinary-hours/blob/main/tools/consumer-matrix.mjs) against the installed tarball. Ten state shapes and ten signal shapes cover empty defaults, optional fields, required fields, unions and tuples. Each pair exercises four initial values and three signal choices on both factories and both options types. That gives 4,800 cases in strict NodeNext and another 4,800 with exact optional properties under bundler resolution.
 
 The release planner tests cover a missing package before registration, a prerelease without a stable tag, a mismatched version or changelog entry, duplicate publications with matching and mismatched digests, and the stable release channel. To check the GitHub Actions files locally with actionlint installed, run `actionlint .github/workflows/*.yml`. Follow the [release instructions](https://github.com/dills122/ordinary-hours/blob/main/RELEASING.md) for an end-to-end rehearsal.
 

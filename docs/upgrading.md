@@ -11,9 +11,17 @@ Check which version the painting actually loads. For npm, run `npm ls --depth=0`
 | Living Timeline kit | Keep the old filenames and global. After backing up, go straight to [the offline steps](#3-refresh-offline-copies). |
 | Ordinary Hours alpha.4 | A plain npm install during the RC1 trial can still give you alpha.4. Pin the exact target below. Test a copy of your save before adding features. Alpha.4 cannot read the extended game checkpoints used for recorded actions and migrations. |
 | Later alphas | Check first visits and overlapping reads. A rejected `openWorld` leaves the first visit unset. The newest successful request owns the live sample even if an older read finishes later. Cancelling before publication rejects that read. |
-| RC1 | Once 1.0.0 is published, repeat this checklist with the stable pin. Review the [changelog](../CHANGELOG.md) for any differences first. |
+| RC1 | Once 1.0.0 is published, repeat this checklist with the stable pin. Review the [TypeScript changes](#typescript-from-rc1) and [changelog](../CHANGELOG.md) first. |
 
 See the [1.x compatibility policy](compatibility-policy.md) for the exact replay and save guarantees.
+
+## TypeScript from RC1
+
+RC1 accepted `createWorld<{ count: number }>({ epoch: 0 })` even though the first frame had no count. For 1.0, supply the value with `createWorld({ epoch: 0, initial: { count: 0 } })`. Likewise, supply a `signals` callback if the frame promises signal fields. These checks apply to both factories, reusable options and typed comparison worlds. Empty worlds and types with only optional fields still work without providers.
+
+If the field can really be absent, mark it optional and handle that case at the read. This keeps the existing runtime definition intact. Adding state to a painting can change playback. Test old saves first and follow the revision guidance below if you change the definition.
+
+`WorldOptions` is now a type alias. If you used declaration merging or extended it with unresolved type parameters, compose your own fields with an intersection such as `type Scene<S, T> = WorldOptions<S, T> & { title: string }`. See the [shared definition recipe](cookbook.md#type-a-reusable-world-definition) for the RC1 guard.
 
 ## 1. Keep a rollback copy
 
