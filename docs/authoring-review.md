@@ -2,7 +2,36 @@
 
 Keep the first frame as the main API. With `createWorld({ seed, epoch, rules })` and `world.at(time)`, a new author can jump straight to a visible scene. The hard part is choosing the right read, clock and storage model once the painting has a visitor.
 
-This review used a clean npm archive install, a strict TypeScript consumer and six host repositories. It is a code walkthrough and a set of executable probes. First-time authors still need to try the tasks themselves.
+The [RC1 author trials](#rc1-author-trials) complement the earlier code walkthrough and six-host review below. These are scripted engineering exercises. We have no measured completion times or survey results from human participants.
+
+## RC1 author trials
+
+Two separate AI reviewers started from the [published RC1 artifacts](https://github.com/dills122/ordinary-hours/releases/tag/v1.0.0-rc.1). They had general background on the earlier alpha and a task brief. Neither used the implementation repository, an existing painting or the other reviewer's findings. Each recorded initial observations before seeing the design rationale. The offline reviewer started with the ZIP alone.
+
+| Task | Observed result |
+| --- | --- |
+| Build an original scene with strict TypeScript | A laundromat visitor washes clothes from 23:40 to 00:10, accepts a magazine at midnight and folds at the exact finish. All eight Node checks passed on Node 24 and TypeScript 5.9.3. A save at a rewound 23:55 replayed the later offer exactly once. |
+| Diagnose an error | A misspelled action failed without appending a deed. Correcting the spelling worked. Offering the magazine during folding produced a `when` rejection. The compiler caught a mistyped payload. |
+| Build a disconnected scene | A shore light handed off to a boat at midnight. The boat started at progress zero and went dark 5,000 ms later. A foggy night skipped the reply. Both classic filenames and globals worked in Chromium. |
+| Return to the scene | On a simulated stable origin the visitor recovered the seed, epoch and one flushed action. With IndexedDB unavailable the starter reported page memory and a reload gave a different seed. Two file folders could share a seed under the same key. File storage behavior varies by browser. |
+
+### Findings and disposition
+
+1. **P2 · Explicit TypeScript shapes can promise missing fields.** With RC1, `createWorld<{ coat: string }, { busy: boolean }>({ epoch: 0 }).at(0)` compiles under strict settings. Both objects are empty and calling `state.coat.toUpperCase()` throws. Prefer inference or [require both providers](cookbook.md#type-a-reusable-world-definition) on reusable options. The recipe catches either omission. The public declarations still allow them. Review the compatibility cost of tightening these signatures in [#59](https://github.com/dills122/ordinary-hours/issues/59) before deciding on 1.0.
+2. **P2 · The offline starter had no local guide.** The reviewer found `handoff` and `trace` in the declarations. An attempted `after` with zero delay in an end hook failed. The [new kit guide](../jam/README.md) demonstrates an exact handoff, how to read a missed start and which files to keep.
+3. **P3 · A reset input cutoff surprised a returning visitor.** A checkpoint carries later deeds, but restoring it does not sample a frame. The [preview recipe](cookbook.md#keep-previews-read-only-after-reload) saves the furthest read separately. The [author model](../stress/author-machine.test.js) reopens that time, rewinds and checks that a rejected click leaves the journal intact.
+4. **P3 · A copied folder reused a visitor seed.** The kit guide now explains when to keep a checkpoint key and when to choose another. A different filename alone cannot guarantee isolation.
+5. **P3 · The page looked stuck.** Four RC1 recipes printed the right result while the starter still said “Opening the observatory…”. The revised JavaScript recipes update the panel too. [Browser checks](../stress/release.test.js) assert the visible result as well as the console output.
+
+### Independent retest
+
+A third reviewer worked from locally packed files with the revised guides. In offline Chromium, the kit example displayed both `light · accepted` and `dark · when`. All five JavaScript recipes matched their Node output in the starter panel. A separate strict TypeScript definition rejected each missing provider with the recipe’s annotation. Bare `WorldOptions` still accepted a missing `signals` and returned an undefined field.
+
+The reviewer saved at hour 3 after actions at hours 1 and 4 and a read at hour 6. A fresh restore rejected an action at 3 but allowed one at 5. Sampling 6 before reopening the preview blocked actions at 3, 4 and 5, and allowed one at 6. These checks used local copies, without replacing either published RC1 artifact.
+
+### Repeat the checks
+
+Use the [published RC1 package](https://www.npmjs.com/package/ordinary-hours/v/1.0.0-rc.1) to reproduce the original behavior. For the revisions, run `npm run test:package` and `npm run test:release` in a [prepared checkout](../CONTRIBUTING.md#submit-a-change). Open a copy of the built kit with the network disabled and try both values of `clear`. Run the [typed recipe](cookbook.md#type-a-reusable-world-definition), then remove each provider separately and compile again.
 
 ## What an author has to figure out
 

@@ -1,35 +1,50 @@
 # Upgrade a painting without losing its history
 
-Rehearse in a copy of the painting. The example pins `0.3.0-alpha.7` so you can repeat it even when registry tags move.
+## From alpha to 1.0
+
+Upgrade a copy of the active edition. Leave the original jam entry, its engine and its download pinned. A runtime swap alone needs no new save revision.
+
+Check which version the painting actually loads. For npm, run `npm ls --depth=0` in the host and check its lockfile. For a loose browser script, read the banner in the file the browser loads.
+
+| Starting point | What to check |
+| --- | --- |
+| Living Timeline kit | Keep the old filenames and global. After backing up, go straight to [the offline steps](#3-refresh-offline-copies). |
+| Ordinary Hours alpha.4 | A plain npm install during the RC1 trial can still give you alpha.4. Pin the exact target below. Test a copy of your save before adding features. Alpha.4 cannot read the extended game checkpoints used for recorded actions and migrations. |
+| Later alphas | Check first visits and overlapping reads. A rejected `openWorld` leaves the first visit unset. The newest successful request owns the live sample even if an older read finishes later. Cancelling before publication rejects that read. |
+| RC1 | Once 1.0.0 is published, repeat this checklist with the stable pin. Review the [changelog](../CHANGELOG.md) for any differences first. |
+
+See the [1.x compatibility policy](compatibility-policy.md) for the exact replay and save guarantees.
 
 ## 1. Keep a rollback copy
 
-- [ ] Archive the working edition, including its manifest, lockfile, browser files, license, `index.html` and custom `world.js`. Leave published jam editions pinned.
+- [ ] Archive the working edition, including its manifest, lockfile, browser files, license, `index.html` and custom `world.js`.
 - [ ] Save the host state, player inputs, world checkpoint and daily history together. Use JSON for a portable world checkpoint and `structuredClone` or IndexedDB for history, which may contain Maps or shared references. Test on copies in a separate browser profile so trial writes cannot replace the originals.
 - [ ] Record the origin, storage keys, seeds, epoch, day length and revisions. Keep them and the rules unchanged for a runtime swap. Give changed rules a new revision and [migrate trusted saves](../README.md#upgrade-an-existing-save) separately.
 
 ## 2. Pin one distribution
 
-In the existing npm consumer, compare `latest` (the default install) with `next` (an explicit prerelease channel). Check which versions the tags point to before choosing one. Either tag can move or be absent.
+For the RC1 trial, run these commands in the copy. `latest` is the default npm channel and `next` carries previews. Either tag can move.
 
 ```sh
 npm view ordinary-hours dist-tags --json
-npm install --save-exact ordinary-hours@0.3.0-alpha.7
+npm install --save-exact ordinary-hours@1.0.0-rc.1
 npm ls --depth=0 ordinary-hours
 ```
 
-For a project that still imports `'living-timeline'`, use the alias below **instead**. Keep the existing import statements.
+If the project still imports `'living-timeline'`, install the alias **instead**. Keep the existing imports.
 
 ```sh
-npm install --save-exact living-timeline@npm:ordinary-hours@0.3.0-alpha.7
+npm install --save-exact living-timeline@npm:ordinary-hours@1.0.0-rc.1
 npm ls --depth=0 living-timeline
 ```
 
-Confirm the installed version is `0.3.0-alpha.7`. Review and commit `package.json` and `package-lock.json` together. If you only ship loose files, you can install the exact pin in a scratch npm project to obtain the matching distribution.
+**After 1.0.0 is published**, use `npm install --save-exact ordinary-hours@1.0.0` or substitute `1.0.0` for `1.0.0-rc.1` in the alias command. Confirm the exact version in `npm ls` and review the manifest and lockfile together. If your host ships only a bundle built from npm, skip to [the delivery checks](#4-check-each-delivery-path).
 
 ## 3. Refresh offline copies
 
-Use the installed package for every copy. The example assumes a disposable copy of the existing kit in `./preview`. Set `pkg=node_modules/living-timeline` for the npm alias. Adjust the list to match the files your scene ships.
+**Using a ZIP** — Unpack the [RC1 jam kit](https://github.com/dills122/ordinary-hours/releases/download/v1.0.0-rc.1/ordinary-hours-jam-kit-v1.0.0-rc.1.zip) in a separate folder. Copy only the engine scripts and matching declarations your painting uses into the trial edition. Include the engine license alongside your own. Keep your original `index.html` and `world.js`.
+
+**Using npm** — The commands below assume a disposable copy of the kit in `./preview`. Set `pkg=node_modules/living-timeline` for the npm alias. Adjust the list to match the files your scene ships.
 
 ```sh
 pkg=node_modules/ordinary-hours
@@ -48,7 +63,7 @@ kit=./preview
 
 Keep your own HTML, scene code and project license. Served ES modules can keep `./living-timeline.js` or use `./ordinary-hours.js`. For a directly opened `index.html`, load **one** local classic script before `world.js`. Either `.global.js` file exposes both `OrdinaryHours` and `LivingTimeline`.
 
-After the final build, compare the shipped files byte for byte in the same shell. Point `kit` at the unpacked deliverable if the build moves it. A successful check prints nothing.
+After the final build, compare the shipped files byte for byte with the chosen distribution. For npm, run this in the same shell. Point `kit` at the unpacked deliverable if the build moves it. A successful check prints nothing.
 
 ```sh
 (
@@ -67,10 +82,24 @@ After the final build, compare the shipped files byte for byte in the same shell
 - [ ] Run `git grep -IlE 'living-timeline|ordinary-hours|LivingTimeline|OrdinaryHours'` in the host. Check scene manifests, HTML, import maps, asset hashes, cache lists and build or copy scripts. Rebuild any generated files. Confirm each shipped path and version.
 - [ ] From a clean checkout of the existing consumer, run `npm ci`, its tests and its production build. Check every CI job that installs, imports, bundles or copies the runtime. Run `npm ci` in each fresh job that needs dependencies, or supply its verified build artifacts.
 - [ ] Disconnect the network and open the copied `index.html` directly in a fresh profile. Check the first frame, clock and console for missing assets. Test a return visit separately on the original served origin with copied saves. Storage on `file:` URLs varies.
-- [ ] In the engine source checkout, `npm run demo`, `npm test` and `node tools/compare-diner.mjs` work without installation. For the [full suite](../TESTING.md), run `npm ci`, `npx playwright install chromium` and `npm run check`. The pinned comparison `node tools/compare-farwell.mjs` also needs the installed development dependencies.
+- [ ] For a saved world, inspect a trusted copy with `world.inspectCheckpoint(point)` in the new runtime. If `ok` is false, keep the original and [check the reason](../README.md#check-a-saved-world). Otherwise confirm `world.restore(point)` returns `true`. Reload the painting and verify the visitor's seed and progress. If storage falls back to memory, follow the [recovery guide](storage-recovery.md).
 
 ## 5. Decide whether to switch
 
 Use the [comparison guide](compatibility.md) with the actual old and new runtimes and host code. Check [visible people and positions](https://github.com/dills122/ordinary-hours/issues/10) at opening, a transition, midnight, a rewind and after restore. Review [sample counts and empty or unsupported checks](https://github.com/dills122/ordinary-hours/issues/11) even when the run succeeds. Investigate [failures on either or both versions](https://github.com/dills122/ordinary-hours/issues/12) before shipping.
 
+If the checks pass, commit the manifest, lockfile and any shipped copies together. Keep the rollback copy.
+
 If a check fails, stop trial writes. Restore the archived application, manifests, lockfile and offline assets together. Run `npm ci` for the original npm edition. Reopen the original saves with the original runtime and repeat the same samples. Keep any newer progress separate until you have verified a migration.
+
+## Reproduce the historical alpha.7 example
+
+To repeat the original alpha.7 check on a separate copy, pick the command that matches the project's import name. Verify `0.3.0-alpha.7` with `npm ls --depth=0`.
+
+```sh
+npm install --save-exact ordinary-hours@0.3.0-alpha.7
+```
+
+```sh
+npm install --save-exact living-timeline@npm:ordinary-hours@0.3.0-alpha.7
+```
