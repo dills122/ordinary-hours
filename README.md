@@ -20,7 +20,7 @@ Ordinary Hours was previously called Living Timeline. A plain `npm install ordin
 npm install --save-exact ordinary-hours@0.3.0-alpha.7
 ```
 
-The [offline jam kit](https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.7/ordinary-hours-jam-kit-v0.3.0-alpha.7.zip) works without npm. Unzip it, open `index.html` and edit `world.js`.
+The [offline jam kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.7/ordinary-hours-jam-kit-v0.3.0-alpha.7.zip) works without npm. Unzip it, open `index.html` and edit `world.js`.
 
 **TypeScript** declarations ship with the package. Import from `ordinary-hours` in an ES module. See the [typed café example](#choose-a-stay-and-forecast-one-residents-visit) for state, signals, payloads and browser builds.
 
@@ -52,14 +52,14 @@ For a browser without a build step, copy `dist/ordinary-hours.global.js` and use
 
 ## Existing jam release · Living Timeline
 
-**[Download the jam kit](https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.3/living-timeline-jam-kit-v0.3.0-alpha.3.zip)** · [Prerelease](https://github.com/dills122/living-timeline/releases/tag/v0.3.0-alpha.3) · [MIT license](LICENSE)
+**[Download the jam kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.3/living-timeline-jam-kit-v0.3.0-alpha.3.zip)** · [Prerelease](https://github.com/dills122/ordinary-hours/releases/tag/v0.3.0-alpha.3) · [MIT license](LICENSE)
 
 Unzip the kit, open `index.html` and edit `world.js`. The observatory starter displays live data. Replace `draw(frame)` with your own rendering code. The classic script exposes `LivingTimeline` without a bundler or a network connection. For reliable return visits, serve your piece from a stable origin. File URLs can behave differently across browsers.
 
 For a project with a package manager, install the pinned GitHub asset.
 
 ```sh
-npm install https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.3/living-timeline-0.3.0-alpha.3.tgz
+npm install https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.3/living-timeline-0.3.0-alpha.3.tgz
 ```
 
 **Already in the jam?** Stay pinned to your current kit until you need a helper. Alpha.7 preserves the synchronous API, seed keys, event IDs, random draws, alpha.2 world checkpoints and alpha.3 host histories. To test a runtime upgrade, keep your own `world.js`, seed, epoch, day length and rules. Swap just the script or package.
@@ -528,7 +528,7 @@ const stored = await world.flush()
 console.log(stored, world.persistence)
 ```
 
-For an **existing timeline**, pass its exact `epoch` instead of `backstory`. Pass its seed explicitly or reuse its persistent `openSeed` key as `checkpoints.key`. The [starter](https://github.com/dills122/living-timeline/blob/v0.3.0-alpha.3/jam/world.js) does this. For a shared world, specify both `seed` and `epoch`. Changing either creates a different timeline. Keep using `openSeed(key, 'session')` and `createWorld` for tab-only visits.
+For an **existing timeline**, pass its exact `epoch` instead of `backstory`. Pass its seed explicitly or reuse its persistent `openSeed` key as `checkpoints.key`. The [starter](https://github.com/dills122/ordinary-hours/blob/v0.3.0-alpha.3/jam/world.js) does this. For a shared world, specify both `seed` and `epoch`. Changing either creates a different timeline. Keep using `openSeed(key, 'session')` and `createWorld` for tab-only visits.
 
 The browser saves after the first successful sample and then at most once per `interval` of forward simulated time (default one world day). `keep` defaults to eight recent checkpoints per identity. Concurrent tabs merge by simulation time. `await world.flush()` requests a save at the current sample, waits for queued writes and reports whether IndexedDB is available. If storage fails, `world.persistence` changes to `'memory'` and the painting can continue. A fresh page may need to replay. `createWorld` reports `'off'` and never writes to storage.
 

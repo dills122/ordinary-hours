@@ -1,6 +1,6 @@
 # Releasing Ordinary Hours
 
-The release process follows [Playroom](https://github.com/dills122/playroom/blob/main/RELEASING.md). The npm package is `ordinary-hours`. Its source repository stays `dills122/living-timeline` so earlier GitHub assets and jam entries remain available. Protect writes to the main branch, release tags and workflows.
+The npm package is `ordinary-hours`. Its source is [dills122/ordinary-hours](https://github.com/dills122/ordinary-hours). Older downloads and jam entries keep their Living Timeline filenames. Protect writes to the main branch, release tags and workflows.
 
 ## Rehearse
 
@@ -15,7 +15,19 @@ npm run test:archive -- ./ordinary-hours-0.3.0-alpha.7.tgz
 npm publish ./ordinary-hours-0.3.0-alpha.7.tgz --dry-run --ignore-scripts --tag next --access public
 ```
 
-After the workflow is on the tip of `main`, select **Run workflow** in **Release Ordinary Hours**. A manual run checks the package, release notes and registry, installs the exact tarball in an isolated TypeScript project, builds the offline kit from it, and checks all digests. For a new version it also runs [npm's dry run](https://docs.npmjs.com/cli/v11/commands/npm-publish/). Manual runs have read-only permissions and cannot upload to npm or create a GitHub release.
+After the release commit reaches the tip of `main`, run **Release Ordinary Hours** on `main`. Confirm `verify`, `prepare` and `rehearse` all passed. A run with skipped checks does not count. The workflow checks the package, release notes and registry, installs the exact tarball in an isolated TypeScript project, builds the offline kit from it, and checks all digests. For a new version it also runs [npm's dry run](https://docs.npmjs.com/cli/v11/commands/npm-publish/). Manual runs have read-only permissions and cannot upload to npm or create a GitHub release.
+
+## Check the trusted publisher before tagging
+
+After a repository rename, check the package's [trusted publisher](https://docs.npmjs.com/trusted-publishers/) in npm settings or run `npm trust list ordinary-hours` while signed in as a maintainer. Confirm GitHub owner `dills122`, repository `ordinary-hours`, workflow `release.yml`, no environment and direct publish access. The package's `repository.url` must match this GitHub repository. A dry run does not exercise the publisher authorization.
+
+If the entry points to the former repository, replace it in npm settings before pushing a tag. For a package with no publisher, use npm settings or the [npm trust CLI](https://docs.npmjs.com/cli/v11/commands/npm-trust/).
+
+```sh
+npm trust github ordinary-hours --repo dills122/ordinary-hours --file release.yml --allow-publish
+```
+
+Create a new connection close to the tag. It [expires after two days](https://docs.npmjs.com/trusted-publishers/#trusted-publisher-configuration-expiry) unless a trusted publish succeeds. A rehearsal or a skipped upload cannot activate it.
 
 ## Register the package once
 
@@ -26,13 +38,7 @@ Recheck npm ownership and availability immediately before release. A missing reg
 1. Download the rehearsal artifact, extract it into an empty directory and run `sha256sum --check SHA256SUMS`. Verify the intended version, account with `npm whoami`, and public registry. Keep the main commit unchanged.
 2. **Only when ready to go public**, follow [npm's first publication instructions](https://docs.npmjs.com/creating-and-publishing-unscoped-public-packages/). For alpha.4, the initial maintainer command was `npm publish ./ordinary-hours-0.3.0-alpha.4.tgz --ignore-scripts --access public --tag next --registry=https://registry.npmjs.org/`. Complete the interactive approval. Never add an npm token to GitHub.
 3. Verify the registry integrity against the rehearsal output. Push the matching version tag from that same main commit as described below. An identical version skips the npm upload and completes the GitHub release. The first manual upload cannot validate OIDC.
-4. Before the **next new version**, register the [npm trusted publisher](https://docs.npmjs.com/trusted-publishers/) with GitHub owner `dills122`, repository `living-timeline`, workflow filename `release.yml`, no environment, direct publish enabled. Allowing dist-tag management separately is unnecessary. Use npm settings or the [npm trust CLI](https://docs.npmjs.com/cli/v11/commands/npm-trust/).
-
-```sh
-npm trust github ordinary-hours --repo dills122/living-timeline --file release.yml --allow-publish
-```
-
-A new connection must complete its first successful trusted publish within two days. Register it close to that tag. A rehearsal or a skipped upload cannot activate trust. After confirming OIDC, require 2FA and disallow token publishing in npm settings.
+4. Before the next new version, [check the trusted publisher](#check-the-trusted-publisher-before-tagging). After confirming OIDC, require 2FA and disallow token publishing in npm settings.
 
 ## Publish a version
 

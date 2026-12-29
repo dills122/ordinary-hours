@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { releasePlan } from '../tools/release.mjs'
+import { readFileSync } from 'node:fs'
+import { checkRepository, releasePlan } from '../tools/release.mjs'
 
 const name = 'ordinary-hours'
 const alpha = '0.3.0-alpha.4'
@@ -9,6 +10,35 @@ const pkg = (version = alpha) => ({ name, version, filename: name + '-' + versio
 const registry = (tags = {}, versions = {}) => ({ name, versions, 'dist-tags': tags })
 const notes = '# Releases\n\n## ' + alpha + ' · Ordinary Hours\n\nA new name.\n\n## 0.3.0-alpha.3\nOlder.'
 const plan = metadata => releasePlan(pkg(), 'v' + alpha, notes, metadata)
+
+const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
+
+test('both release jobs require the canonical repository and ignore deleted tags', () => {
+  const workflow = read('.github/workflows/release.yml')
+  const guard = "github.repository == 'dills122/ordinary-hours' && !github.event.deleted"
+  for (const job of ['verify', 'prepare']) {
+    const block = workflow.split('\n  ' + job + ':\n')[1]?.split(/\n  [\w-]+:\n/)[0]
+    assert.equal(block?.match(/^    if: (.+)$/m)?.[1], guard, job)
+  }
+})
+
+test('the release manifest, lockfile and notes describe the same Ordinary Hours package', () => {
+  const manifest = JSON.parse(read('package.json'))
+  const lock = JSON.parse(read('package-lock.json'))
+  checkRepository(manifest)
+  for (const repo of ['dills122/living-timeline', 'someone/ordinary-hours']) {
+    const repository = { url: 'git+https://github.com/' + repo + '.git' }
+    assert.throws(() => checkRepository({ ...manifest, repository }), /source repository/)
+  }
+  assert.equal(manifest.name, name)
+  assert.equal(lock.version, manifest.version)
+  assert.equal(lock.packages[''].version, manifest.version)
+  const archive = pkg(manifest.version)
+  const tag = 'v' + manifest.version
+  const rehearsal = releasePlan(archive, tag, read('CHANGELOG.md'), registry(), 'workflow_dispatch')
+  assert.deepEqual(releasePlan(archive, tag, read('CHANGELOG.md'), registry(), 'push'), rehearsal)
+  assert.equal(rehearsal.channel, manifest.publishConfig.tag)
+})
 
 test('a missing registry entry permits rehearsal but blocks a release tag', () => {
   const missing = event => releasePlan(pkg(), 'v' + alpha, notes, null, event)

@@ -62,7 +62,7 @@
     "esbuild": "0.28.2",
     "fake-indexeddb": "6.2.9",
     "fast-check": "4.11.1",
-    "living-timeline-alpha1": "https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.1/living-timeline-0.3.0-alpha.1.tgz",
+    "living-timeline-alpha1": "https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.1/living-timeline-0.3.0-alpha.1.tgz",
     "ordinary-hours-alpha4": "npm:ordinary-hours@0.3.0-alpha.4",
     "ordinary-hours-alpha5": "npm:ordinary-hours@0.3.0-alpha.5",
     "ordinary-hours-alpha6": "npm:ordinary-hours@0.3.0-alpha.6",
@@ -74,7 +74,7 @@
   "author": "Dylan Steele",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dills122/living-timeline.git"
+    "url": "git+https://github.com/dills122/ordinary-hours.git"
   },
-  "homepage": "https://github.com/dills122/living-timeline"
+  "homepage": "https://github.com/dills122/ordinary-hours"
 }

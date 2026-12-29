@@ -14,11 +14,11 @@ concurrency:
 
 jobs:
   verify:
-    if: github.repository == 'dills122/living-timeline' && !github.event.deleted
+    if: github.repository == 'dills122/ordinary-hours' && !github.event.deleted
     uses: ./.github/workflows/checks.yml
 
   prepare:
-    if: github.repository == 'dills122/living-timeline' && !github.event.deleted
+    if: github.repository == 'dills122/ordinary-hours' && !github.event.deleted
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
