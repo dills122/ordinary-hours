@@ -431,6 +431,8 @@ console.log(first, last, harbor.day, harbor.size) // day 364, 32 records
 
 ## Scope and cost
 
+See the [dense schedule example](TESTING.md#dense-replay) for two ways to bound replay when a visitor returns after a long absence.
+
 Estimate replay work between checkpoints. Each scheduled day, attempted start and timed ending costs one step. For example, 100 residents with three hour-long outings each day cost about 601 steps per day. At the default 250,000-step limit, allow less than 416 days of catch-up and leave room for follow-up events. Use recent checkpoints for long gaps and `read(...path)` for frequent checks on individual residents.
 
 Forward playback processes crossed day boundaries, queued starts and finishes, and recorded inputs. Without checkpoints, cold reads, rewinds and event log queries replay from the epoch. Keep state compact and use the log for occasional inspection. The default limit of 250,000 steps per call catches runaway schedules. Adjust `maxSteps` for a deliberately dense world. Use continuous signals for fast movement.
