@@ -115,6 +115,10 @@ export interface Rule<S, D = unknown> {
   at?: Timing
   duration?: Timing
   chance?: number
+  /** Stable key per rule and timestamp, before chance and data generation.
+   * Return a nonempty string or safe integer, or undefined for positional IDs.
+   * Only scheduled starts use this callback. Recorded actions keep their own IDs. */
+  occurrenceKey?(ctx: { type: string, time: number, data: D | undefined }): string | number | undefined
   cooldown?: number | KeyedCooldown<D>
   data?(ctx: SelectionContext<S, D>): D
   when?(ctx: SelectionContext<S, D> & { data: D | null }): boolean

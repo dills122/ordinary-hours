@@ -32,15 +32,17 @@ function town(create, n, mode, modern) {
     } })
   }
   const outing = {}
+  const generate = mode === 'data+when' || mode === 'full-data+when'
+  const narrow = modern && !mode.startsWith('full')
   if (mode === 'guard') outing.when = () => true
-  if (mode === 'lookup' || mode === 'full' || mode === 'data+when') {
-    outing.when = modern && mode !== 'full'
+  if (mode === 'lookup' || mode === 'full' || generate) {
+    outing.when = narrow
       ? ({ read, data }) => read('people', data.who, 'home') === 1
       : ({ state, data }) => state.people[data.who].home === 1
   }
-  if (mode === 'data+when') {
+  if (generate) {
     initial.turn = 0
-    outing.data = modern
+    outing.data = narrow
       ? ({ read }) => ({ who: ids[read('turn') % n] })
       : ({ state }) => ({ who: ids[state.turn % n] })
     outing.start = ({ state, event }) => {
@@ -52,7 +54,7 @@ function town(create, n, mode, modern) {
     plan({ random, after }) {
       for (const who of ids) for (let k = 0; k < 3; k++) {
         const time = Math.floor((6 + 5 * k + 4 * random(who + k)) * HOUR)
-        after('outing', time, mode === 'data+when' ? undefined : { who })
+        after('outing', time, generate ? undefined : { who })
       }
     } })
 }
@@ -60,9 +62,9 @@ function town(create, n, mode, modern) {
 const rows = []
 console.log(JSON.stringify({ node: process.version, cpu: cpus()[0].model, runs, days: 10, seed: 's' }))
 for (const n of sizes) {
-  for (const mode of ['bare', 'guard', 'lookup', 'data+when', 'cooldowns', 'full']) {
-    // The full-state control and lookup have the same baseline.
-    if (mode === 'full' && (baselineOnly || n !== 100)) continue
+  for (const mode of ['bare', 'guard', 'lookup', 'data+when', 'cooldowns', 'full', 'full-data+when']) {
+    // Each full-state control shares a baseline with its narrow counterpart.
+    if (mode.startsWith('full') && (baselineOnly || n !== 100)) continue
     const run = modern => town(modern ? after : before, n, mode, modern)
     const left = run(false)
     const expected = left.at(target)
@@ -94,6 +96,10 @@ for (const n of sizes) {
 const time = mode => rows.find(row => row.n === 100 && row.mode === mode)?.newMs
 if (!baselineOnly && sizes.includes(100)) {
   const ratio = time('guard') / time('bare')
-  console.log(JSON.stringify({ guardToBare: ratio, lookupToBare: time('lookup') / time('bare') }))
+  console.log(JSON.stringify({
+    guardToBare: ratio, lookupToBare: time('lookup') / time('bare'),
+    fullToLookup: time('full') / time('lookup'),
+    fullToDataWhen: time('full-data+when') / time('data+when')
+  }))
   if (process.argv.includes('--check')) assert.ok(ratio <= 3, '100-resident guard exceeded 3× bare replay')
 }

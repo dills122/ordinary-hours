@@ -50,11 +50,14 @@ function eligible({ read, data }: SelectionContext<Town, Guest> & { data: Guest 
 }
 const town = createWorld<Town, {}, Guest>({ seed: 'town', epoch: 0,
   initial: { people: { May: { home: true } } },
-  rules: { visit: { cooldown: visits, when: eligible } }
+  plan({ after }) { after('visit', 1, { who: 'May' }) },
+  rules: { visit: { occurrenceKey: ({ data }) => data?.who, cooldown: visits, when: eligible } }
 })
 town.record('visit', { who: 'May' }, 0)
 if (town.events(0, 1).length !== 1) throw new Error('Keyed visit')
 if (false) {
+  // @ts-expect-error occurrence keys must be strings or numbers when provided
+  createWorld({ epoch: 0, rules: { visit: { occurrenceKey: () => false } } })
   // @ts-expect-error cooldown keys cannot be objects
   visits.by = () => ({ id: 1 })
   // @ts-expect-error deed payloads must match the world
