@@ -12,15 +12,15 @@ Pass a seed, a starting time and a few rules. Jump to any later instant, rewind 
 
 The examples use the Ordinary Hours name from alpha.4 onward. [Earlier kits](#existing-jam-release--living-timeline) use `LivingTimeline`.
 
-## Install the alpha.7 prerelease
+## Install the alpha.8 prerelease
 
-Ordinary Hours was previously called Living Timeline. A plain `npm install ordinary-hours` follows the `latest` tag, which can lag behind `next`. Check both with `npm view ordinary-hours dist-tags`. Use `ordinary-hours@next` to try the newest prerelease, or pin a jam entry to an exact version.
+Ordinary Hours was previously called Living Timeline. A plain `npm install ordinary-hours` follows `latest`, which can lag behind `next`. Check both with `npm view ordinary-hours dist-tags`. Use `ordinary-hours@next` to try the newest prerelease. Once alpha.8 appears in the registry, pin it for a jam entry. Until then, [try the source](#try-the-source) for the new features.
 
 ```sh
-npm install --save-exact ordinary-hours@0.3.0-alpha.7
+npm install --save-exact ordinary-hours@0.3.0-alpha.8
 ```
 
-The [offline jam kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.7/ordinary-hours-jam-kit-v0.3.0-alpha.7.zip) works without npm. Unzip it, open `index.html` and edit `world.js`.
+For offline use, download the jam kit ZIP for your version from [GitHub Releases](https://github.com/dills122/ordinary-hours/releases). Unzip it, open `index.html` and edit `world.js`. The [alpha.7 kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.7/ordinary-hours-jam-kit-v0.3.0-alpha.7.zip) remains available for existing entries.
 
 **TypeScript** declarations ship with the package. Import from `ordinary-hours` in an ES module. See the [typed café example](#choose-a-stay-and-forecast-one-residents-visit) for state, signals, payloads and browser builds.
 
@@ -62,9 +62,9 @@ For a project with a package manager, install the pinned GitHub asset.
 npm install https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.3/living-timeline-0.3.0-alpha.3.tgz
 ```
 
-**Already in the jam?** Stay pinned to your current kit until you need a helper. Alpha.7 preserves the synchronous API, seed keys, event IDs, random draws, alpha.2 world checkpoints and alpha.3 host histories. To test a runtime upgrade, keep your own `world.js`, seed, epoch, day length and rules. Swap just the script or package.
+**Already in the jam?** Stay pinned to your current kit until you need a helper. For unchanged rules, alpha.8 preserves the synchronous API, seed keys, event IDs, random draws, alpha.2 world checkpoints and alpha.3 host histories. To test a runtime upgrade, keep your own `world.js`, seed, epoch, day length and rules. Swap just the script or package.
 
-The new kit includes both filename sets. Load one classic script. Both `OrdinaryHours` and `LivingTimeline` point to the same API. Keep your existing site origin and storage keys. For npm projects, update imports to `ordinary-hours` or keep old imports with `npm install --save-exact living-timeline@npm:ordinary-hours@0.3.0-alpha.7`.
+The new kit includes both filename sets. Load one classic script. Both `OrdinaryHours` and `LivingTimeline` point to the same API. Keep your existing site origin and storage keys. For npm projects, update imports to `ordinary-hours` or keep old imports with `npm install --save-exact living-timeline@npm:ordinary-hours@0.3.0-alpha.8`.
 
 ## Try the source
 
@@ -187,7 +187,7 @@ A snapshot is detached from the live state. Keep state, payloads and signals JSO
 
 ### Find out why a visit is missing
 
-**Source checkout only.** Add `--trace 48` to the inspector command above for the next 48 hours. In the Flint garden, a bloom and moths are already visible. The next two rain attempts are still on cooldown. The report separates ongoing events and their progress, starts at the chosen instant, upcoming starts and rejected attempts. Without the flag the command prints the original snapshot.
+**Alpha.8.** In a source checkout, add `--trace 48` to the inspector command above for the next 48 hours. In the Flint garden, a bloom and moths are already visible. The next two rain attempts are still on cooldown. The report separates ongoing events and their progress, starts at the chosen instant, upcoming starts and rejected attempts. Without the flag the command prints the original snapshot.
 
 ```js
 import { garden } from './examples/worlds.js'
@@ -223,7 +223,7 @@ requestAnimationFrame(paint)
 
 For a world on wall time, use `world.at()` with the default clock. Animation timestamps are relative to the page's time origin. To express one in Unix milliseconds use `Math.floor(performance.timeOrigin + stamp)` and ensure it is at or after the world epoch.
 
-**Clock errors in the source checkout.** The engine still throws `RangeError` for bad timestamps and never rounds inputs. For example, `world.at(0.5)` now reports “time must use integer milliseconds. Convert fractional times before calling the engine.” Messages identify the field (such as `clock time`, `from` or `to`) and distinguish non-finite values, unsafe integers, unsafe elapsed spans and times before the epoch. Negative epochs remain valid. Update any UI that matches the old message text.
+**Clock errors in alpha.8.** The engine still throws `RangeError` for bad timestamps and never rounds inputs. For example, `world.at(0.5)` now reports “time must use integer milliseconds. Convert fractional times before calling the engine.” Messages identify the field (such as `clock time`, `from` or `to`) and distinguish non-finite values, unsafe integers, unsafe elapsed spans and times before the epoch. Negative epochs remain valid. Update any UI that matches the old message text.
 
 This game counts calendar days at midnight. Its simulation days start at 05:00. The preceding dawn was at −19 hours, so even an old save at 02:00 on day zero is valid.
 
@@ -246,7 +246,7 @@ Use the game's forward clock for scheduling. Keep a player-editable calendar sep
 
 `next` searches **(last sampled time, last sampled time + within]**. It returns a detached event or `null`. Supply a known rule and a nonnegative integer horizon in milliseconds. Call `at` or `atAsync` first, including after restoring a checkpoint. A paused clock stays paused. Forecasting clones the current cursor once, stops on the first accepted match and leaves the live state, checkpoints and browser storage alone. The usual step limit applies. Keep callbacks deterministic and free of external effects, since forecasting runs future rules. Use `events(from, to)` for a history that includes starts at `from`.
 
-In the source checkout, add a synchronous [`where` predicate](#choose-a-stay-and-forecast-one-residents-visit) to find a particular visit. It receives a separate copy of each accepted event of the requested type. Return `true` to stop or `false` to keep searching. Earlier visits still affect the forecast, even if the predicate skipped them. All attempts share one replay budget.
+In alpha.8, add a synchronous [`where` predicate](#choose-a-stay-and-forecast-one-residents-visit) to find a particular visit. It receives a separate copy of each accepted event of the requested type. Return `true` to stop or `false` to keep searching. Earlier visits still affect the forecast, even if the predicate skipped them. All attempts share one replay budget.
 
 ### Check a saved world
 
@@ -341,7 +341,7 @@ console.log(log.filter(event => event.type === 'visit').map(event => event.data.
 
 Try `when: ({ state, data }) => state.people[data.who].home === true`. It produces the same five visits but copies the entire population for each predicate call. Selective reads keep that cost down in a busy town. The log query above yields after eight steps and stops with an error if the total exceeds 20. [Estimate the work](#scope-and-cost) before scaling up.
 
-- **Selecting state.** In `when`, `data` and the source checkout's duration selector, `read(...path)` follows own properties using strings or integer indexes. Missing fields yield `undefined`. Objects and arrays are detached copies. Each call reads the current world independently of edits to a callback's local copy. Keep paths narrow in busy rules. Destructuring `state` still creates a full private copy, even if you access just one field. Accessing `active` copies the visible events.
+- **Selecting state.** In `when`, `data` and the duration selector, `read(...path)` follows own properties using strings or integer indexes. Missing fields yield `undefined`. Objects and arrays are detached copies. Each call reads the current world independently of edits to a callback's local copy. Keep paths narrow in busy rules. Destructuring `state` still creates a full private copy, even if you access just one field. Accessing `active` copies the visible events.
 - **Choosing a key.** `every` is a positive integer in milliseconds. `by({ type, time, data })` runs synchronously on a detached payload after chance and data generation, before `when`. Return a stable nonempty string or safe integer. Numeric and string keys are distinct. Only accepted starts advance the timer. Attempts at the same instant follow normal event order. Integer cooldowns still apply to the entire rule.
 - **Saving.** Each keyed rule retains one timestamp per distinct accepted key. Use a stable resident ID, never a unique visit ID. Bump the checkpoint revision when changing rules or key logic. Migration preserves keyed times for the same rule name, even when `every` changes. Use a new rule name for unrelated keys. Switching from a global timer to keys starts with no per-resident history. Switching back uses the latest accepted start across all keys.
 
@@ -349,10 +349,10 @@ TypeScript exports `SelectionContext<S, D>` and `KeyedCooldown<D>`. Run `npm run
 
 ## Choose a stay and forecast one resident's visit
 
-**Source checkout only.** The published alpha.7 build predates callback durations and filtered forecasts. In this TypeScript example, Ada and Bea arrive at the same instant. Ada takes the first seat. Bea's visit lasts one minute longer because the duration selector sees the updated count. Looking ahead leaves both seats empty in the live scene.
+**Requires alpha.8 or newer.** In this TypeScript example, Ada and Bea arrive at the same instant. Ada takes the first seat. Bea's visit lasts one minute longer because the duration selector sees the updated count. Looking ahead leaves both seats empty in the live scene.
 
 ```ts
-import { createWorld, MINUTE } from './src/index.js'
+import { createWorld, MINUTE } from 'ordinary-hours'
 
 type Cafe = { seated: number }
 type Lights = { busy: boolean }
@@ -398,7 +398,7 @@ Use integer milliseconds for every time and duration. The module exports `SECOND
 - **Initial generation.** `initial` can be plain state or a function of `{ random, pick }` that generates a population, geography or other persistent facts.
 - **Daily rules.** Each key in `rules` names an event type. Set `at` to a single offset from the start of the day or an inclusive pair of offsets within it. Omit it for events triggered by other rules, the planner or a player. A rule with `at` proposes one event each day.
 - **Selection.** A numeric `cooldown` sets the minimum time between accepted starts of this type. `chance` is a probability from 0 to 1, default 1. Next, `data(ctx)` supplies a payload unless one was scheduled explicitly. A keyed cooldown checks the resolved payload here. Finally, `when({ read, state, active, data, ... })` must return a boolean. A false result rejects the candidate.
-- **Lifetime.** `duration` accepts milliseconds, an inclusive pair or, in the source checkout, a [synchronous selector](#choose-a-stay-and-forecast-one-residents-visit). `start` runs once upon acceptance. A positive duration also runs `end` at the exact finish. Zero, the default, runs only `start` and leaves an entry in the log. Use this for an instantaneous state change.
+- **Lifetime.** `duration` accepts milliseconds, an inclusive pair or, in alpha.8, a [synchronous selector](#choose-a-stay-and-forecast-one-residents-visit). `start` runs once upon acceptance. A positive duration also runs `end` at the exact finish. Zero, the default, runs only `start` and leaves an entry in the log. Use this for an instantaneous state change.
 - **Planning.** `plan(ctx)` runs once per day boundary. Use it to loop over a generated population or make several attempts in one day. `after(type, delay, data?, duration?)` schedules a candidate relative to the callback time. The optional fourth argument overrides the duration in milliseconds for this occurrence. Use zero for an instant event. Delay may be zero in `plan` and must be at least 1 ms in `start` or `end`. Earlier events may schedule across any number of days.
 - **Ordering.** At a shared timestamp, finishes run first, then the daily plan, then starts in scheduling order, then deeds in recording order. Daily rules are scheduled in object key order before calls from that day's planner. A start hook gets its own `event` separately from the previously active events. An end hook sees no events that have already finished at that instant.
 
@@ -406,10 +406,10 @@ Use integer milliseconds for every time and duration. The module exports `SECOND
 
 For a fixed routine, [give each resident an evening plan](docs/itinerary.md). Ada and Bea walk, stop and have supper across midnight. An early departure leaves their supper reservation in place. With alpha.7, a positive-duration walk can also queue lunch from its `start` hook with `after('lunch', event.end - event.start, event.data)`. That uses the original planned finish.
 
-**Source checkout only.** When the next activity depends on the actual finish, call `handoff(type, data?, duration?)` in the `end` hook. Here Nico reaches the kitchen early. At exactly 3 ms he is already eating, with progress zero.
+**Requires alpha.8 or newer.** When the next activity depends on the actual finish, call `handoff(type, data?, duration?)` in the `end` hook. Here Nico reaches the kitchen early. At exactly 3 ms he is already eating, with progress zero.
 
 ```js
-import { createWorld } from './src/index.js'
+import { createWorld } from 'ordinary-hours'
 
 const street = createWorld({
   seed: 'Porch', epoch: 0,
@@ -437,10 +437,10 @@ console.log(street.at(3).active.map(e => [e.data.who, e.type, e.progress]))
 
 ### Keep a visit stable across edits
 
-**Source checkout only.** The published alpha.7 runtime ignores `occurrenceKey`. In a new world, give simultaneous visits their own keys so adding a guest leaves the other guests' seeded draws alone.
+**Requires alpha.8 or newer.** The alpha.7 runtime ignores `occurrenceKey`. In a new world, give simultaneous visits their own keys so adding a guest leaves the other guests' seeded draws alone.
 
 ```js
-import { createWorld, HOUR, MINUTE } from './src/index.js'
+import { createWorld, HOUR, MINUTE } from 'ordinary-hours'
 
 const cafe = createWorld({
   seed: 'Farwell', epoch: 0,
