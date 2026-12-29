@@ -513,6 +513,8 @@ Keep all callbacks synchronous and deterministic. Avoid reading the system clock
 
 For a **new personal painting**, `openWorld` can remember the visitor's seed, start time and recent checkpoints in IndexedDB. Give the first visit a small amount of history using `backstory` in milliseconds. The default is zero. Later visits use the original start time for that key and seed.
 
+In the source version after alpha.8, the first successful `openWorld` sets that start time. If opening fails, correct the configuration and retry with the same key. A generated seed may already be stored. Two tabs opening together share the first saved start time.
+
 ```js
 import { openWorld, DAY } from './src/index.js'
 

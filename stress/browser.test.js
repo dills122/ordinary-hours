@@ -43,6 +43,27 @@ async function visit(page, key = 'garden', mode = 'persistent') {
   }, { key, mode, instant })
 }
 
+test('a rejected open before reload leaves the first visit for the corrected painting', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const page = await tab(await route(await browser.newContext()))
+  const options = { seed: 'June', checkpoints: { key: 'porch', revision: '1' } }
+  const error = await page.evaluate(async options => {
+    const { openWorld } = await import('/src/index.js')
+    try {
+      await openWorld({ ...options, clock: () => 100, rules: { visit: { duration: -1 } } })
+    } catch (error) { return error.message }
+  }, options)
+  assert.match(error, /visit.duration/)
+  await page.reload()
+  const result = await page.evaluate(async options => {
+    const { openWorld, DAY } = await import('/src/index.js')
+    const world = await openWorld({ ...options, clock: () => DAY + 100, rules: { visit: { duration: 1 } } })
+    return [world.epoch, world.at().day, await world.flush()]
+  }, options)
+  assert.deepEqual(result, [86400100, 0, true])
+})
+
 test('a bad animation clock cannot set the first visit or replace a valid save', async t => {
   const browser = await engine.launch(launchOptions)
   t.after(() => browser.close())

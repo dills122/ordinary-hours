@@ -51,11 +51,21 @@ export function persistence(key, seed, available) {
   const id = JSON.stringify([key, seed])
   return {
     get mode() { return mode },
-    async firstVisit(now) {
-      const time = await attempt(['first', key, seed], stored => Number.isSafeInteger(stored) ? stored : now)
-      if (time !== undefined) return time
-      if (!firstVisits.has(id)) firstVisits.set(id, now)
-      return firstVisits.get(id)
+    async firstVisit(start, open) {
+      const row = ['first', key, seed]
+      const stored = await attempt(row)
+      if (Number.isSafeInteger(stored)) return open(stored)
+      if (mode === 'memory' && firstVisits.has(id)) return open(firstVisits.get(id))
+
+      // Validate the entire open, including saved games, before claiming a
+      // start time. Recheck inside the write transaction in case a tab won.
+      const world = await open(start)
+      let epoch = await attempt(row, prior => Number.isSafeInteger(prior) ? prior : start)
+      if (epoch === undefined) {
+        if (!firstVisits.has(id)) firstVisits.set(id, start)
+        epoch = firstVisits.get(id)
+      }
+      return epoch === start ? world : open(epoch)
     },
     async read(spec, game) {
       // Older releases may rewrite their own cache. Keep game saves separate.
