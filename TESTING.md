@@ -40,7 +40,7 @@ PW_ENGINE=webkit npm run test:browser
 | `npm run test:browser` | The two browser examples in the README, six simultaneous tabs, competing game saves, restart with a persistent profile, tab isolation, reset, stale handles, storage failure, Node/browser agreement and checkpoint reloads |
 | `npm run test:api` | Compare the checkout, browser modules, classic globals and declarations with the [1.x candidate baseline](api/1.x.md). See [how to review a change](docs/public-api.md) |
 | `npm run test:package` | Upgrade a disposable npm consumer offline from a local repack of alpha.4, reinstall from the updated lockfile with `npm ci`, replay a save across midnight and a rewind, check the kit license and aliases, compile strict NodeNext and bundler TypeScript consumers, and run the Node consumer |
-| `npm run test:archive -- ./ordinary-hours-0.3.0-alpha.9.tgz` | Check an already packed archive and both browser filenames without rebuilding |
+| `npm run test:archive -- ./ordinary-hours-1.0.0-rc.1.tgz` | Check an already packed archive and both browser filenames without rebuilding |
 
 `npm run test:release` builds the ES module and classic script, compares module output with source and opens the jam starter offline in Chromium. It replaces `world.js` in a temporary kit with the first painting and each JavaScript recipe, applying the documented import change. The upgrade test loads the actual alpha.1 starter on a fixed clock, swaps only the runtime, upgrades the starter, reloads it, then returns to alpha.1. It compares the visitor seed and displayed frame throughout.
 
