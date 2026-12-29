@@ -346,6 +346,8 @@ Add Cal at the front of the list. Ada and Bea keep their IDs and durations (2,43
 
 ## Optional schedule helpers
 
+For overlapping views or days that follow a local clock, try the [rolling visits and Detroit dates recipes](docs/calendar.md). They show how to include earlier starts, evict independent plans and handle missing or repeated hours while preserving the engine's fixed clock.
+
 The alpha.4 helpers work with the existing planner, rules and signals. The published alpha.3 kit predates them. TypeScript users can import `PlanContext`, `EventContext`, `SignalContext`, `RecurringOptions` and `SeasonalTransitionOptions` as types for standalone callbacks and configuration.
 
 ```js
