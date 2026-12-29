@@ -91,3 +91,40 @@ test('stable releases use latest and cannot move it backwards', () => {
   assert.equal(stable({ next: alpha }).channel, 'latest')
   assert.throws(() => stable({ latest: '0.11.0' }), /roll back/)
 })
+
+test('a first stable release can replace the original alpha on latest', () => {
+  const tags = { latest: alpha, next: '0.3.0-alpha.9' }
+  for (const version of ['0.3.0', '1.0.0', '1.0.0-rc.1']) {
+    const attempt = event => releasePlan(pkg(version), 'v' + version, '## ' + version + '\nReady.', registry(tags), event)
+    const result = attempt('workflow_dispatch')
+    assert.equal(result.channel, version === '1.0.0-rc.1' ? 'next' : 'latest')
+    assert.equal(result.publish, true)
+    assert.deepEqual(attempt('push'), result)
+  }
+  assert.deepEqual(tags, { latest: alpha, next: '0.3.0-alpha.9' })
+})
+
+test('stable promotion checks numeric precedence and rejects malformed versions', () => {
+  const attempt = (version, latest) => releasePlan(pkg(version), 'v' + version,
+    '## ' + version + '\nReady.', registry({ latest }))
+  assert.equal(attempt('1.2.10', '1.2.10-rc.2').channel, 'latest')
+  assert.equal(attempt('1.10.0', '1.9.99').channel, 'latest')
+  for (const current of ['1.2.10', '1.2.11-alpha.1', '1.10.0-beta', '2.0.0']) {
+    assert.throws(() => attempt('1.2.10', current), /roll back/)
+  }
+  for (const invalid of ['', '1.0', '1.0.0-', '1.0.0-alpha..3', '01.0.0', '1.0.0-rc.01', 'v1.0.0']) {
+    assert.throws(() => attempt(invalid, alpha), /version/)
+    assert.throws(() => attempt('1.0.0', invalid), /version/)
+  }
+})
+
+test('the manifest must select the channel for its release version', () => {
+  const manifest = JSON.parse(read('package.json'))
+  for (const [version, tag] of [['1.0.0', 'latest'], ['1.0.0-rc.1', 'next']]) {
+    const candidate = { ...manifest, version, publishConfig: { tag } }
+    checkRepository(candidate)
+    const wrong = tag === 'next' ? 'latest' : 'next'
+    assert.throws(() => checkRepository({ ...candidate, publishConfig: { tag: wrong } }), /publishConfig.tag/)
+    assert.throws(() => checkRepository({ ...candidate, publishConfig: {} }), /publishConfig.tag/)
+  }
+})
