@@ -47,7 +47,14 @@ class Attempt {
     const run = () => attempt(registry, v, event, this.kind === 'conflict' ? 'changed' : undefined)
     const channel = previews.includes(v) ? 'next' : 'latest'
     const known = model.seen.includes(v)
-    if (this.kind === 'conflict') assert.throws(run, /differs/)
+    if (this.kind === 'malformed') {
+      // A refused candidate or a malformed registry response must leave
+      // subsequent attempts working from the same published versions.
+      const invalid = ['0' + v, v + '..rc', v + '.01', 'v' + v, '9007199254740992.0.0'][this.index % 5]
+      assert.throws(() => attempt(registry, invalid, event), /Invalid release version/)
+      const broken = { ...registry, 'dist-tags': { ...registry['dist-tags'], latest: invalid } }
+      assert.throws(() => attempt(broken, '2.0.0', event), /Invalid release version/)
+    } else if (this.kind === 'conflict') assert.throws(run, /differs/)
     else if (!known && channel === 'latest' && order.indexOf(v) <= order.indexOf(model.tags.latest)) {
       assert.throws(run, /roll back/)
     } else {
@@ -69,7 +76,7 @@ class Attempt {
 }
 
 test('rehearsals, publications and retries keep stable and preview releases independent', () => {
-  const action = fc.tuple(fc.constantFrom('publish', 'rehearse', 'retry', 'conflict'),
+  const action = fc.tuple(fc.constantFrom('publish', 'rehearse', 'retry', 'conflict', 'malformed'),
     fc.nat(candidates.length - 1)).map(args => new Attempt(...args))
   check(fc.property(fc.array(action, { minLength: 5, maxLength: 30 }), commands => {
     const model = { seen: Object.values(original), tags: { ...original } }
