@@ -11,11 +11,18 @@
     ".": {
       "types": "./src/index.d.ts",
       "default": "./src/index.js"
+    },
+    "./testing": {
+      "types": "./tools/compare.d.mts",
+      "node": "./tools/compare.mjs"
     }
   },
   "files": [
     "src/*.js",
     "src/index.d.ts",
+    "tools/compare.mjs",
+    "tools/compare.d.mts",
+    "tools/outcomes.mjs",
     "dist/ordinary-hours.js",
     "dist/ordinary-hours.global.js",
     "dist/ordinary-hours.global.d.ts",

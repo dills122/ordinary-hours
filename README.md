@@ -80,6 +80,8 @@ npm test
 
 For the full suite, run `npm ci` and `npx playwright install chromium` before `npm run check`. See [testing](TESTING.md). For an existing painting, follow the [upgrade and rollback checklist](docs/upgrading.md) and [compare versions](docs/compatibility.md) before switching.
 
+The source checkout also includes a [typed comparison helper for Node](docs/compatibility.md#compare-two-packages-in-a-separate-project). Use `ordinary-hours/testing` from a locally packed candidate to check the objects your painting draws, including after a save and reload.
+
 Copy `src/` into a project and import `src/index.js` as an ES module. It uses standard JavaScript and `structuredClone`. TypeScript declarations are included. The demo command uses Node APIs.
 
 ## Choose how a visitor returns
