@@ -40,6 +40,16 @@ test('the release manifest, lockfile and notes describe the same Ordinary Hours 
   assert.equal(rehearsal.channel, manifest.publishConfig.tag)
 })
 
+test('the install guide pins the package and offline kit for this release', () => {
+  const { version, homepage } = JSON.parse(read('package.json'))
+  const guide = read('README.md')
+  assert.ok(guide.split('\n').includes('npm install --save-exact ordinary-hours@' + version),
+    'Update the exact npm install command')
+  const kit = 'ordinary-hours-jam-kit-v' + version + '.zip'
+  assert.ok(guide.includes(homepage + '/releases/download/v' + version + '/' + kit),
+    'Update the versioned jam kit link')
+})
+
 test('a missing registry entry permits rehearsal but blocks a release tag', () => {
   const missing = event => releasePlan(pkg(), 'v' + alpha, notes, null, event)
   assert.equal(missing('workflow_dispatch').channel, 'next')

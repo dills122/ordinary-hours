@@ -1,9 +1,10 @@
 # Changes
 
-## Unreleased
+## 0.3.0-alpha.9 · First visits and upgrade checks
 
 - A rejected `openWorld` no longer sets the first visit's start time. Existing epochs, seeds and save formats are unchanged.
 - Compare installed engine versions and visible host output with the typed `ordinary-hours/testing` entry point for Node.
+- Pin this release with `npm install --save-exact ordinary-hours@0.3.0-alpha.9`. Prereleases use `next`. Existing jam entries can keep their pinned kits.
 
 ## 0.3.0-alpha.8 · Connected activities and replay tools
 
