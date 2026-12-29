@@ -37,11 +37,14 @@ PW_ENGINE=webkit npm run test:browser
 | `npm run test:storage` | Concurrent fallback calls, failed writes, schema conflicts, unavailable storage, first visits, damaged records, out-of-order writes, retention and revision changes |
 | `npm run test:soak` | Advance the examples through 3,650 days and 50,000 further reads, rewind and replay, then check five-year journal, storage and step budgets |
 | `npm run benchmark:longevity` | Measure cold, daily, rewind, reload and migration costs and compare retained keys, actions and serialized bytes. See [long-running worlds](docs/long-running-worlds.md) |
-| `npm run test:browser` | Six simultaneous tabs, competing game saves, restart with a persistent profile, tab isolation, reset, stale handles, storage failure, Node/browser agreement and checkpoint reloads |
+| `npm run test:browser` | The two browser examples in the README, six simultaneous tabs, competing game saves, restart with a persistent profile, tab isolation, reset, stale handles, storage failure, Node/browser agreement and checkpoint reloads |
+| `npm run test:api` | Compare the checkout, browser modules, classic globals and declarations with the [1.x candidate baseline](api/1.x.md). See [how to review a change](docs/public-api.md) |
 | `npm run test:package` | Upgrade a disposable npm consumer offline from a local repack of alpha.4, reinstall from the updated lockfile with `npm ci`, replay a save across midnight and a rewind, check the kit license and aliases, compile strict NodeNext and bundler TypeScript consumers, and run the Node consumer |
 | `npm run test:archive -- ./ordinary-hours-0.3.0-alpha.9.tgz` | Check an already packed archive and both browser filenames without rebuilding |
 
-`npm run test:release` builds the ES module and classic script, compares module output with source and opens the jam starter offline in Chromium. The upgrade test loads the actual alpha.1 starter on a fixed clock, swaps only the runtime, upgrades the starter, reloads it, then returns to alpha.1. It compares the visitor seed and displayed frame throughout.
+`npm run test:release` builds the ES module and classic script, compares module output with source and opens the jam starter offline in Chromium. It replaces `world.js` in a temporary kit with the first painting and each JavaScript recipe, applying the documented import change. The upgrade test loads the actual alpha.1 starter on a fixed clock, swaps only the runtime, upgrades the starter, reloads it, then returns to alpha.1. It compares the visitor seed and displayed frame throughout.
+
+The archive check repeats the API comparison, resolves inline links and headings in the README and three author guides, then runs the starter and [cookbook](docs/cookbook.md) from the installed package. Links to files on the repository's main branch resolve against the checkout. Other external links are skipped. A private copy of the declarations drops `HOUR` and narrows `at` to time zero. The same strict consumer must report both errors.
 
 The [npm consumer](tools/consumer.mts) checks inferred and explicit payloads, nested reads, duration selectors, filters, handoffs and daily records. Negative examples must fail type checking. The [kit consumer](tools/consumer-kit.mts) uses both offline module names and both global declarations together. The checks use `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess` and `verbatimModuleSyntax` with only the ES2022 library.
 
@@ -49,13 +52,22 @@ The [comparison consumer](tools/consumer-comparison.mts) imports `ordinary-hours
 
 ### Exercise failures and recovery
 
-Run `npm run test:deep` before a release for a longer pass over all the generated tests. This uses seeds `424242`, `-179127` and `987654321` in separate processes. At 68 properties the default run generates 204,000 cases. Change the size with `FC_RUNS=5000 npm run test:deep`. The ordinary `npm run check` includes the same properties at the shorter default and checks the real browsers and package separately.
+Run `npm run test:deep` before a release for a longer pass over all the generated tests. This uses seeds `424242`, `-179127` and `987654321` in separate processes. At 72 properties the default run generates 216,000 cases. Change the size with `FC_RUNS=5000 npm run test:deep`. The ordinary `npm run check` includes the same properties at the shorter default and checks the real browsers and package separately.
 
 The [fixed-rate clock properties](stress/clock.test.js) compare integer rates with exact arithmetic. A command model drives a fractional clock through overrides, failed reads, rewinds and restores while tracking the next scheduled bell.
 
 The [Deep property tests workflow](.github/workflows/deep.yml) runs on Mondays at 04:23 UTC, independently of pull requests and releases. Each new run adds its GitHub run number to the three local seeds. A rerun keeps the same seeds. The job prints the seeds and case count before starting, stops on the first failure and has a 15-minute limit.
 
 To reproduce a failure on the same commit, copy the logged `FC_SEED=… FC_RUNS=1000 npm run test:generated` command after `npm ci`. To repeat one seed on GitHub, choose **Actions → Deep property tests → Run workflow** and enter the signed seed. Leave it blank to try three fresh seeds. For the minimized example, [run the failing test alone](#run-and-replay-the-state-machines) with the reported `FC_PATH` and any `FC_REPLAY_PATH`.
+
+To focus on API changes and the author examples, run
+
+```sh
+FC_SEED=424242 FC_RUNS=1000 node --test stress/public-api-machine.test.js stress/author-machine.test.js
+```
+
+- [API changes](stress/public-api-machine.test.js) remove, replace and restore exports in memory, checking which entry points are still different after each simulated kit build. A second property changes callback payloads and optional parameters while allowing comments and layout changes.
+- [The ferry](stress/author-machine.test.js) checks overnight crossings and exact boundaries. A reservation ledger predicts who boards after tied bookings, rejected actions, rewinds and JSON reloads. Trace and log queries must leave the live save untouched.
 
 To exercise long-running worlds and interrupted storage together, run
 

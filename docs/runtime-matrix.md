@@ -4,8 +4,8 @@
 
 | Workflow | What runs on Linux | When |
 | --- | --- | --- |
-| [Browser persistence](../.github/workflows/browsers.yml) | Separate Chromium, Firefox and WebKit jobs with the locked Playwright version | Tuesdays at 05:17 UTC, manually and on pull requests changing the workflow, browser suite, persistence or replay files, or lockfile |
-| [Node package consumers](../.github/workflows/runtimes.yml) | One archive built on Node 24, consumed on **20.11.0**, **22**, **24** and **26** | Tuesdays at 05:37 UTC, manually and on pull requests changing the workflow, manifest, lockfile, public entries, declarations or package checks |
+| [Browser persistence](../.github/workflows/browsers.yml) | Separate Chromium, Firefox and WebKit jobs with the locked Playwright version | Tuesdays at 05:17 UTC, manually and on pull requests changing the workflow, browser suite, README, starter HTML, kit build, guide checks, persistence or replay files, or lockfile |
+| [Node package consumers](../.github/workflows/runtimes.yml) | One archive built on Node 24, consumed on **20.11.0**, **22**, **24** and **26** | Tuesdays at 05:37 UTC, manually and on pull requests changing the workflow, manifest, lockfile, README, shipped guides, public entries, declarations, API baseline or package checks |
 
 The weekly jobs use the default branch. Each matrix lets the other jobs finish when one fails. For an exact rerun use the commit, browser name or Node patch version and npm version in the Actions log.
 
