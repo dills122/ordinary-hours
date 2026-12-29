@@ -69,6 +69,49 @@ test('successful and failed inspections leave the last persisted world alone', a
   assert.deepEqual(result, { writes: 0, failed: true, progress: .25, next: 1 })
 })
 
+test('a filtered forecast sees live queue lengths without saving its predictions', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const page = await tab(await route(await browser.newContext()))
+  async function play(resume) {
+    return page.evaluate(async resume => {
+      const { openWorld } = await import('/src/index.js')
+      let calls = 0
+      const w = await openWorld({
+        seed: 'Cafe', epoch: 0, checkpoints: { key: 'dining', revision: '1', interval: 1 },
+        initial: { queue: 0 }, maxSteps: 3,
+        plan({ after }) {
+          after('rush', 1)
+          for (const who of ['Ada', 'Bea']) after('visit', 2, who)
+        },
+        rules: {
+          rush: { start({ state }) { state.queue = 3 } },
+          visit: {
+            duration({ read }) { calls++; return read('queue') },
+            start({ state }) { state.queue++ }
+          }
+        }
+      })
+      if (resume) {
+        const frame = w.at(2)
+        return { calls, active: frame.active }
+      }
+      w.at(1)
+      if (!await w.flush()) throw new Error('Expected IndexedDB')
+      const result = w.next('visit', { within: 1, where: e => e.data === 'Bea' })
+      await w.flush()
+      return result
+    }, resume)
+  }
+  const visit = await play(false)
+  assert.equal(visit.end, 6)
+  await page.reload()
+  // A cold read exceeds the budget. A published prediction would skip both calls.
+  const result = await play(true)
+  assert.equal(result.calls, 2)
+  assert.deepEqual(result.active[1], { ...visit, progress: 0 })
+})
+
 test('an overnight handoff resumes from IndexedDB with the same forecast and successor ID', async t => {
   const browser = await engine.launch(launchOptions)
   t.after(() => browser.close())

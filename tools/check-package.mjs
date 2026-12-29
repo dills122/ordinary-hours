@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,6 +20,7 @@ try {
   const files = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' }).trim().split(/\r?\n/)
     .map(file => file.replace(/^package\//, ''))
   for (const path of ['src/index.js', 'src/index.d.ts', 'dist/ordinary-hours.global.js',
+    'dist/ordinary-hours.global.d.ts', 'dist/living-timeline.global.d.ts',
     'dist/ordinary-hours.js', 'dist/ordinary-hours.d.ts', 'dist/living-timeline.global.js',
     'dist/living-timeline.js', 'dist/living-timeline.d.ts', 'dist/world.js', 'dist/index.html',
     'examples/after-hours.js', 'examples/post-office.js', 'LICENSE', 'README.md', 'CHANGELOG.md']) {
@@ -42,9 +43,15 @@ try {
     if (ext === '.d.ts') assert.equal(built, await readFile(join(root, 'src/index.d.ts'), 'utf8'))
   }
   await copyFile('tools/consumer.mts', join(dir, 'consumer.mts'))
+  await copyFile('tools/consumer-kit.mts', join(dir, 'consumer-kit.mts'))
+  await cp(join(root, 'dist'), join(dir, 'kit'), { recursive: true })
   const tsc = fileURLToPath(import.meta.resolve('typescript/bin/tsc'))
+  const strict = [tsc, '--strict', '--exactOptionalPropertyTypes', '--noUncheckedIndexedAccess',
+    '--verbatimModuleSyntax', '--target', 'ES2022', '--lib', 'ES2022']
   try {
-    run([tsc, '--strict', '--target', 'ES2022', '--module', 'NodeNext', '--noEmitOnError', 'consumer.mts'])
+    run([...strict, '--module', 'NodeNext', '--noEmitOnError', 'consumer.mts'])
+    run([...strict, '--module', 'ESNext', '--moduleResolution', 'bundler', '--noEmit',
+      'consumer.mts', 'consumer-kit.mts'])
   } catch (error) {
     console.error(error.stdout)
     throw error
