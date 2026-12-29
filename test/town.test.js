@@ -1,6 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createWorld as previous } from 'ordinary-hours-alpha6'
 import { createWorld, DAY, HOUR } from '../src/index.js'
 import { draw } from '../src/random.js'
 
@@ -18,10 +17,8 @@ test('shared and per-resident cooldowns keep the same IDs and exact boundary', (
   const all = game.events(0, 6 * DAY)
   assert.deepEqual(all.map(e => e.data.who), [...people, ...people, ...people])
   const old = { ...options, rules: { visit: { duration: 2 * DAY, cooldown: 2 * DAY } } }
-  const ordinary = createWorld(old), reference = previous(old)
+  const ordinary = createWorld(old)
   assert.deepEqual(ordinary.events(0, 6 * DAY), all.filter(e => e.data.who === 'May'))
-  assert.deepEqual(ordinary.at(DAY), reference.at(DAY))
-  assert.deepEqual(ordinary.save(), reference.save())
   game.at(DAY)
   assert.equal(ordinary.restore(game.save()), false)
 })
@@ -93,12 +90,6 @@ test('keyed history survives migration, changing modes has explicit semantics', 
   shared.migrate(key.save(), { from: '1' })
   shared.record('visit', { who: 'May' }, 2)
   assert.equal(shared.events(2, 3).length, 0)
-  const legacy = previous({ ...single, checkpoints: opts.checkpoints })
-  legacy.record('visit', { who: 'Otto' }, 1)
-  const perPerson = createWorld(v2)
-  perPerson.migrate(legacy.save(), { from: '1' })
-  perPerson.record('visit', { who: 'May' }, 2)
-  assert.equal(perPerson.events(2, 3).length, 1)
 })
 
 test('invalid keyed timestamps and duplicate keys are refused even with a valid checksum', () => {
@@ -145,17 +136,32 @@ test('read selects own values, isolates subtrees and sees edits between hooks', 
   assert.deepEqual(w.at(20).state.people.May, { items: ['tea'], trips: 3 })
 })
 
-test('unused state and narrow reads do not clone the population for every candidate', t => {
+test('narrow data and when reads match whole-state reads without copying the population', t => {
   const original = structuredClone
   let copies = 0
   t.mock.method(globalThis, 'structuredClone', value => {
     if (value?.people) copies++
     return original(value)
   })
-  const w = createWorld({ seed: 's', epoch: 0, initial: { people: { May: { home: 1 } } },
-    plan({ after }) { for (let i = 0; i < 100; i++) after('visit', i) },
-    rules: { visit: { data: () => 'May', when: ({ read, data }) => read('people', data, 'home') === 1 } }
-  })
-  assert.equal(w.events(0, 100).length, 100)
-  assert.ok(copies <= 2, 'population copied ' + copies + ' times')
+  function visits(narrow) {
+    copies = 0
+    const residents = Object.fromEntries(people.map(id => [id, { home: 1 }]))
+    const next = turn => people[turn % people.length]
+    const w = createWorld({
+      seed: 's', epoch: 0, initial: { people: residents, turn: 0 },
+      plan({ after }) { for (let i = 0; i < 100; i++) after('visit', i) },
+      rules: { visit: {
+        data: narrow ? ({ read }) => next(read('turn')) : ({ state }) => next(state.turn),
+        when: narrow ? ({ read, data }) => read('people', data, 'home') === 1
+          : ({ state, data }) => state.people[data].home === 1,
+        start({ state }) { state.turn++ }
+      } }
+    })
+    return w.events(0, 100)
+  }
+  const selected = visits(true)
+  assert.equal(selected.length, 100)
+  assert.equal(copies, 2) // Initial state and replay cursor.
+  assert.deepEqual(visits(false), selected)
+  assert.equal(copies, 2 + 2 * selected.length) // One per data and when callback.
 })

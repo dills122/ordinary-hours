@@ -4,7 +4,7 @@
 
 The engine fits pieces that can reconstruct their world from a clock, seed and deterministic rules. We verified two original examples and a more demanding port simulation. The design assumes small event queues and compact state. Measure each new piece at its furthest intended date, especially if its rules create thousands of events per day.
 
-The runtime has zero package dependencies. Development tests use fast-check, fake-indexeddb, Playwright, TypeScript and the published alpha.1 tarball pinned in the lockfile. The full suite runs locally. Browser tests intercept a local test origin and create disposable profiles.
+The runtime has zero package dependencies. Development tests use fast-check, fake-indexeddb, Playwright, TypeScript and pinned releases of the engine. The full suite runs locally. Browser tests intercept a local test origin and create disposable profiles.
 
 The [café integration](integrations/open-all-night/README.md) compares both timeline data and rendered frames against an independent checkout of the original piece.
 
@@ -54,11 +54,38 @@ The release planner tests cover a missing package before registration, a prerele
 
 ## What the comparisons mean
 
+Use the [upgrade guide](docs/compatibility.md) to compare your own seeds, sample times and saves. Run `node tools/compare-farwell.mjs` after `npm ci` for a working example. The generated suite also checks unkeyed checkpoint bytes against alpha.7 and verifies that independent keyed visits keep their seeded results after a schedule edit.
+
 - The schedule properties compare recurring offsets to a tick scan, overnight ownership to independent day arithmetic and wrapped seasonal fades to absolute intervals. Generated seeks and restarts use hand-written alpha.1 schedules as their reference. The browser suite also checks the after-hours example across New Year and a reload.
 
 - The port model counts every tick in a small world. It derives docking, departure and delayed mail delivery from accepted arrivals. The real engine jumps between events. Each generated sequence applies 12–32 commands followed by two final comparisons. Commands include rewinding, reopening the world, editing returned data and reading history.
 - The storage model tracks expected seeds separately across keys, modes, replacement handles, tab changes and cleared stores. Native browser tests also exercise transactions and real browser shutdown.
 - The log properties check that splitting a time interval preserves all events exactly once. Other properties compare progress, cooldowns, starts and finishes against the sampled state. A fixed garden fixture checks compatibility with the original release.
+
+## Dense replay
+
+Estimate work from the last usable checkpoint, or from the epoch on a cold read. Count one step per scheduled day boundary, attempted start (even a rejection), timed finish and recorded input. Include follow-ups. In the [depot example](examples/dense.js), one four-minute trip starts every four minutes. A full day costs 1 plan + 360 starts + 360 finishes = 721 steps. At `365 * DAY - 1` the final finish is still pending, so a cold read takes 263,164 steps and exceeds the default 250,000.
+
+Run `DENSE_YEAR=1 node --test test/dense.test.js` to reproduce the limit and compare recovery with uninterrupted playback. The standard suite uses three days and smaller budgets.
+
+```js
+import { createWorld, DAY } from './src/index.js'
+import { depot, nearbyDispatches } from './examples/dense.js'
+
+const live = createWorld(depot)
+live.at(2 * DAY - 1)
+const checkpoint = live.save()
+const resumed = createWorld({ ...depot, checkpoint, maxSteps: 721 })
+const frame = resumed.at(3 * DAY - 1)
+console.log(frame.state.sent) // 1080 trips since the epoch
+
+const nearby = nearbyDispatches()
+console.log(nearby.active(365 * DAY - 1)[0].data) // Route on the last trip
+```
+
+- **Stateful worlds.** Keep the last good save until the new read succeeds. For a distant first visit, ship a compatible checkpoint or use `atAsync` with a measured, finite `budget`. Smaller `batchSize` values yield more often. The total budget still defaults to `maxSteps`.
+- **Independent days.** The route uses an absolute start ID, and no trip extends past midnight. The example keeps the current day and either or both adjacent days if recently visited. Use a continuous world for running counts, shared cooldowns or events that span the boundary.
+- **Rewinds and logs.** Keep a checkpoint at or before a rewind target. A log needs one strictly before its first requested start so events at the lower bound are included. Shortening a log can still leave a long replay from the epoch.
 
 ## Town benchmark
 
@@ -66,7 +93,9 @@ Run `npm run benchmark:town -- --check` separately on an idle machine. Set `TOWN
 
 [The benchmark](stress/town-benchmark.mjs) alternates the published package and local source, warms up each fixture, checks identical final snapshots and visit times by resident, and reports median milliseconds. It includes world creation, ten days of replay and a snapshot. Each resident attempts three outings a day. The original guard always returns true. The lookup and changing-state cases switch from full snapshots to narrow reads. The full-state control leaves the same selector in both versions. The cooldown comparison uses one rule per person in alpha.6 and a shared keyed rule in alpha.7, with one attempt per day and a two-day wait.
 
-The optional timing gate requires the 100-resident guard to run within three times the local bare replay. The ordinary suite checks full-state clone counts without timing thresholds. Generated tests compare independent resident clocks through action sequences and revision changes, and require identical alpha.6 game checkpoint bytes for unchanged rules.
+At 100 residents, `fullToLookup` and `fullToDataWhen` divide whole-state time by selective-read time on the **same local engine**. The first varies `when` alone. The second varies both `data` and `when` while accepted visits change state. Report the Node version, CPU, town size and run count with any timings. These measure replay work without rendering.
+
+The optional timing gate requires the 100-resident guard to run within three times the local bare replay. The ordinary suite checks equal logs and deterministic whole-state copy counts without timing thresholds. Generated tests compare independent resident clocks through action sequences and revision changes, and require identical alpha.6 game checkpoint bytes for unchanged rules.
 
 ## Checkpoint benchmark
 

@@ -36,7 +36,9 @@ export function settings(config, options) {
   portable(origin)
   const structure = [...rules].map(([type, r]) => [
     type, r.at, r.duration, typeof r.cooldown === 'number' ? r.cooldown : { every: r.cooldown.every },
-    r.chance, !!r.when, !!r.data, !!r.start, !!r.end
+    r.chance, !!r.when, !!r.data, !!r.start, !!r.end,
+    // Older runtimes must refuse keyed saves. Leave every legacy tuple unchanged.
+    ...(r.occurrenceKey ? ['occurrenceKey'] : [])
   ])
   // Code and external inputs cannot be inferred. Authors version them in revision.
   const definition = [ENGINE, key, revision, seed, epoch, dayLength, origin, !!plan, structure]
