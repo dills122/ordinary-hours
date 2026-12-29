@@ -3,7 +3,7 @@ import { validateOptions } from './checkpoint.js'
 import { choices, draw } from './random.js'
 import { freshSeed, openSeed } from './seed.js'
 import { persistence } from './storage.js'
-import { DAY, integer } from './time.js'
+import { DAY, integer, timestamp } from './time.js'
 export { openSeed } from './seed.js'
 export { createHistory } from './history.js'
 export { SECOND, MINUTE, HOUR, DAY, recurring, overnight, seasonalTransition } from './time.js'
@@ -74,7 +74,7 @@ export function createWorld(options) {
 
 function timeSource(clock) {
   const read = callback(clock, 'clock')
-  return read ? () => integer(read(), 'clock time') : () => Date.now()
+  return () => timestamp(read ? read() : Date.now(), 'clock time')
 }
 
 export async function openWorld(options) {
@@ -91,7 +91,7 @@ export async function openWorld(options) {
   const seed = visit?.seed ?? options.seed
   const storage = persistence(checkpoints.key, seed, visit?.mode !== 'memory')
   const epoch = options.epoch === undefined
-    ? await storage.firstVisit(integer(now() - backstory, 'epoch'))
+    ? await storage.firstVisit(timestamp(now() - backstory, 'epoch'))
     : options.epoch
   return build({ ...options, checkpoints, seed, epoch }, storage, now)
 }
@@ -101,7 +101,7 @@ function build({
   checkpoints, checkpoint, clock: source, deeds
 }, storage, now = timeSource(source)) {
   if (typeof seed !== 'string' || !seed.length) throw new TypeError('A seed string is required')
-  integer(epoch, 'epoch')
+  timestamp(epoch, 'epoch')
   integer(dayLength, 'dayLength', 1)
   integer(maxSteps, 'maxSteps', 1)
   const definitions = prepare(rules, dayLength)
@@ -110,9 +110,10 @@ function build({
   const origin = structuredClone(typeof initial === 'function'
     ? callback(initial, 'initial')(choices(seed, 'initial')) : initial)
 
-  function clock(time) {
-    const elapsed = integer(time, 'time') - epoch
-    integer(elapsed, 'time since epoch', 0)
+  function clock(time, field = 'time') {
+    timestamp(time, field)
+    if (time < epoch) throw new RangeError(field + ' is before the epoch (' + epoch + ' milliseconds)')
+    const elapsed = timestamp(time - epoch, 'time since epoch')
     const phase = period => (elapsed % integer(period, 'period', 1)) / period
     function drift(key, period) {
       const f = phase(period)
