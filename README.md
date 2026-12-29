@@ -2,11 +2,15 @@
 
 **A small JavaScript engine for worlds that carry on while you're away.** A café fills up, a shop closes, a watchman makes his rounds. Ask what is happening at a particular time and draw the answer in your own style.
 
+**[Play Little Harbour →](https://dills122.github.io/ordinary-hours/)** · The official Ordinary Hours playground · [Source and offline build](https://github.com/dills122/ordinary-hours/blob/main/examples/harbour/README.md)
+
+[![Open Little Harbour. A ferry crosses the water at sunset between a lighthouse and a village.](https://dills122.github.io/ordinary-hours/sunset.png)](https://dills122.github.io/ordinary-hours/)
+
+Try the striped **06:00** ferry on the timeline. Open **Inspect state → Decisions** to see why it stayed in port. Set **Fog** to **Clear** and jump to **09:00**. The ferry now leaves from the opposite shore.
+
 Pass a seed, a starting time and a few rules. Jump to any later instant, rewind or reload and get the same picture. The engine has no runtime dependencies. It runs in modern browsers and Node 20.11+.
 
 [First painting](#first-painting) · [API reference](docs/api.md) · [JavaScript and TypeScript cookbook](docs/cookbook.md) · [Troubleshooting](docs/troubleshooting.md)
-
-**[Play with Little Harbour](https://github.com/dills122/ordinary-hours/blob/main/examples/harbour/README.md)** · Scrub a ferry crossing, clear the fog to bring a cancelled departure back, and inspect the exact snapshot behind the scene. From a source checkout, run `npm ci` and `npm run demo:harbour`, then open `dist/little-harbour.html` offline.
 
 ## Install Ordinary Hours
 
