@@ -29,7 +29,7 @@ PW_ENGINE=webkit npm run test:browser
 | Command | What it checks |
 | --- | --- |
 | `npm test` | Time boundaries, deterministic replay, instance isolation, scene examples, malformed input, portable checkpoints, cancellation and step limits |
-| `npm run test:models` | Generated command sequences for the port, visitor storage, mailbox, resident visits and daily host history |
+| `npm run test:models` | Generated command sequences for the port, visitor storage, mailbox, resident visits, activity handoffs and daily host history |
 | `npm run test:generated` | Runs the models plus properties for malformed inputs, interpolation, schedules, traces, checkpoints and compatibility with pinned releases. The default is 300 cases per property |
 | `npm run test:storage` | Concurrent fallback calls, failed writes, schema conflicts, unavailable storage, first visits, damaged records, out-of-order writes, retention and revision changes |
 | `npm run test:soak` | Each example advances through 3,650 days and 50,000 further frame reads, then rewinds and replays |
@@ -42,6 +42,12 @@ PW_ENGINE=webkit npm run test:browser
 ### Run and replay the state machines
 
 Each model predicts what should happen after a sequence of commands. The [café model](stress/visits-machine.test.js) counts occupied seats and processes player actions one tick at a time. It checks active visits, accepted and rejected attempts, forecast results, log boundaries and save isolation through ties, rewinds and JSON restores. The [courier model](stress/history-machine.test.js) uses arithmetic to predict the records that should survive retention changes, failed steps, retries and loading an older save.
+
+The [handoff model](stress/handoff-machine.test.js) scans a small clock independently of the event queue. Three residents finish walks, compete for seats and go home. Check early stops, instant meals, midnight ties, forecasts and rewinds. [Additional properties](stress/handoff.test.js) verify same-tick deeds across saves and compare unchanged schedules with alpha.7 down to their saved bytes. The [itinerary property](stress/itinerary.test.js) compares a resident list with a hand-written schedule, then adds an unrelated guest.
+
+```sh
+FC_SEED=424242 FC_RUNS=20000 node --test stress/handoff-machine.test.js stress/handoff.test.js stress/itinerary.test.js
+```
 
 Set `FC_RUNS` to the number of cases **per property** and choose the generator seed. This is independent of the painting's seed. The first command runs the models alone. The second includes the rest of the generated suite.
 
