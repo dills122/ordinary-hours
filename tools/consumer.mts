@@ -69,7 +69,8 @@ const extra = createWorld<State, {}, Data>({ seed: 's', epoch: 0, checkpoints: s
   } } }
 })
 const deed = extra.record('watch', { shift: 7 }, 1)
-const next = createWorld<State, {}, Data>({ seed: 's', epoch: 0, checkpoints: { ...saved, revision: '2' } })
+const next = createWorld<State, {}, Data>({ seed: 's', epoch: 0, initial: { count: 0 },
+  checkpoints: { ...saved, revision: '2' } })
 next.migrate<State>(extra.save(), { from: '1', migrateState: old => ({ count: old.count }) })
 if (deed.data?.shift !== 7 || next.at(1).state.count !== 1) throw new Error('Game saves')
 type Town = { people: Record<string, { home: boolean }> }
