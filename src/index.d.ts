@@ -39,6 +39,7 @@ export interface SeedHandle {
   /** Returns false if the seed has already been removed or replaced. */
   clear(): Promise<boolean>
 }
+/** Browser only. Remember just the seed. Check mode for a memory fallback. */
 export function openSeed(key: string, mode?: SeedMode): Promise<SeedHandle>
 
 export interface WorldEvent<Data = unknown> {
@@ -194,6 +195,7 @@ export interface ReplayOptions {
   /** Hard cap on total work across all batches. Defaults to maxSteps. */
   budget?: number
   batchSize?: number
+  /** The original signal is checked through publication, including after the final progress report. */
   signal?: { throwIfAborted(): void }
   onProgress?(progress: { time: number, target: number, steps: number, done: boolean }): void
 }
@@ -201,6 +203,7 @@ export interface ReplayOptions {
 export type Snapshot<S, Signals, D = unknown> = Moment<S, D> & { signals: Signals }
 export interface World<S, Signals, D = unknown> {
   readonly seed: string
+  /** Sample an absolute time in integer milliseconds. Defaults to the world's clock. */
   at(time?: number): Snapshot<S, Signals, D>
   /** Event starts in [from, to), ordered by time. */
   events(from: number, to: number): WorldEvent<D>[]
@@ -214,7 +217,9 @@ export interface Timeline<S, Signals, D = unknown> extends World<S, Signals, D> 
   record(type: string, data?: D | null, time?: number): Deed<D>
   /** Adopt an older revision once on a fresh, checkpoint-enabled createWorld. */
   migrate<Old = unknown>(point: Checkpoint, options: { from: string, migrateState?: (state: Old) => S }): Checkpoint
+  /** Returns this frame even if a newer successful at or atAsync owns the live sample. */
   atAsync(time?: number, options?: ReplayOptions): Promise<Snapshot<S, Signals, D>>
+  /** Starts in [from, to). Cancellable even for an empty range. Leaves the live sample alone. */
   eventsAsync(from: number, to: number, options?: ReplayOptions): Promise<WorldEvent<D>[]>
   /** Inspect a private replay. Up to limit decisions in [from, to), default 100. */
   trace(from: number, to: number, options?: { limit?: number }): TimelineTrace<D>
@@ -227,6 +232,7 @@ export interface Timeline<S, Signals, D = unknown> extends World<S, Signals, D> 
   flush(): Promise<boolean>
 }
 
+/** Start a timeline at an explicit epoch in Node or a browser. */
 export function createWorld<S extends object = {}, Signals extends object = {}, D = unknown>(
   options: WorldOptions<S, Signals, D>
 ): Timeline<S, Signals, D>
@@ -236,6 +242,7 @@ export type OpenWorldOptions<S, Signals, D = unknown> =
   { checkpoints: CheckpointOptions } &
   ({ epoch: number, backstory?: never } | { epoch?: never, backstory?: number })
 
+/** Browser only. Resume from checkpoints. Omit epoch for a personal first visit. */
 export function openWorld<S extends object = {}, Signals extends object = {}, D = unknown>(
   options: OpenWorldOptions<S, Signals, D>
 ): Promise<Timeline<S, Signals, D>>
@@ -264,6 +271,7 @@ export interface DayHistory<S, R> {
   readonly state: Readonly<S>
   readonly day: number | null
   readonly size: number
+  /** Read a day by integer day index. Treat the shared record as read-only. */
   at(day: number): Readonly<R>
   save(): HistoryCheckpoint<S, R>
   restore(point: unknown): boolean

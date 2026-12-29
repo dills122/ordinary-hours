@@ -4,8 +4,8 @@ import { integer } from './time.js'
 
 // Pause between bounded batches, including in the middle of a busy timestamp.
 // Keep the working cursor private until every step through the target is done.
-async function replay(work, target, record, maxSteps, options = {}) {
-  const { signal, onProgress, budget = maxSteps, batchSize = 1000 } = options
+async function replay(work, target, record, maxSteps, signal, options = {}) {
+  const { onProgress, budget = maxSteps, batchSize = 1000 } = options
   for (const value of [budget, batchSize]) {
     if (!Number.isSafeInteger(value) || value < 1) throw new RangeError('budget and batchSize must be positive integers')
   }
@@ -29,6 +29,8 @@ export function playback(config, sample, options, checkpoint, storage, deeds) {
   const spec = options === undefined ? null : settings(config, options)
   const cache = spec && archive(spec)
   let live, lastTime, busy = false
+  // Compare request order, not timestamps. A deliberate rewind can win.
+  let requested = 0, published = 0
   let furthest = config.epoch, readers = 0, writing = false
   let lastSaved, pending = Promise.resolve()
 
@@ -75,10 +77,15 @@ export function playback(config, sample, options, checkpoint, storage, deeds) {
     return { ...snapshot, signals }
   }
 
-  function publish(work, stamp) {
+  function publish(work, stamp, request, signal) {
+    signal?.throwIfAborted()
     const snapshot = sampleAt(work, stamp)
+    // Sampling can abort a read or synchronously request another frame.
+    signal?.throwIfAborted()
+    if (request < published) return snapshot
     if (storage && (lastSaved === undefined || stamp.time - lastSaved >= spec.interval)) store(stamp.time, work)
     commit(work, stamp.time)
+    published = request
     return snapshot
   }
 
@@ -91,30 +98,37 @@ export function playback(config, sample, options, checkpoint, storage, deeds) {
 
   function at(time = now()) {
     if (writing) throw new Error('World is busy')
+    const request = ++requested
     const stamp = checkTime(time)
-    const work = select(time)
+    // When reads overlap, the last successful frame may still win even if
+    // this advance throws. Do not mutate that frame's cursor in place.
+    const overlap = readers !== 0
+    const work = select(time, false, overlap)
     busy = true
     try {
       work.advance(time)
-      if (cache) return publish(work, stamp)
+      if (cache || overlap) return publish(work, stamp, request)
     } catch (error) {
-      live = undefined
+      if (!overlap) live = undefined
       throw error
     } finally { busy = false }
     // In the original synchronous API an advance is complete even if sampling
     // signals throws. Keep that cursor so the next read has the same step cost.
     commit(work, time)
+    published = request
     return sampleAt(work, stamp)
   }
 
   async function atAsync(time = now(), options) {
     if (writing) throw new Error('World is busy')
+    const request = ++requested
+    const signal = options?.signal
     const stamp = checkTime(time)
     const work = select(time, false, true)
     readers++
     try {
-      await replay(work, time, undefined, maxSteps, options)
-      return publish(work, stamp)
+      await replay(work, time, undefined, maxSteps, signal, options)
+      return publish(work, stamp, request, signal)
     } finally { readers-- }
   }
 
@@ -140,12 +154,15 @@ export function playback(config, sample, options, checkpoint, storage, deeds) {
     return log
   }
   async function eventsAsync(from, to, options) {
+    const signal = options?.signal
     const { log, record } = history(from, to)
     readers++
     try {
-      if (from < to) await replay(select(from, true), to - 1, record, maxSteps, options)
+      if (from < to) await replay(select(from, true), to - 1, record, maxSteps, signal, options)
+      else await Promise.resolve() // Give empty ranges the same cancellation boundary.
+      signal?.throwIfAborted()
+      return log
     } finally { readers-- }
-    return log
   }
 
   function trace(from, to, { limit = 100 } = {}) {
