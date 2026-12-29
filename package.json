@@ -48,7 +48,7 @@
     "test": "node --test test/*.test.js",
     "demo": "node examples/inspect.js",
     "test:generated": "npm run test:models && node --test stress/fuzz.test.js stress/properties.test.js stress/resume.test.js stress/schedule.test.js stress/game.test.js stress/town.test.js stress/compare.test.js stress/identity.test.js stress/trace.test.js stress/calendar.test.js stress/handoff.test.js stress/itinerary.test.js stress/duration.test.js stress/forecast.test.js stress/upgrade.test.js stress/replay-cost.test.js stress/clock.test.js stress/async-replay.test.js stress/rollback.test.js",
-    "test:models": "node --test stress/machine.test.js stress/seed-machine.test.js stress/player.test.js stress/visits-machine.test.js stress/history-machine.test.js stress/handoff-machine.test.js stress/migration-machine.test.js stress/tabs-machine.test.js stress/first-visit-machine.test.js stress/async-machine.test.js stress/compatibility-machine.test.js stress/release-machine.test.js",
+    "test:models": "node --test stress/machine.test.js stress/seed-machine.test.js stress/player.test.js stress/visits-machine.test.js stress/history-machine.test.js stress/handoff-machine.test.js stress/migration-machine.test.js stress/tabs-machine.test.js stress/first-visit-machine.test.js stress/async-machine.test.js stress/compatibility-machine.test.js stress/release-machine.test.js stress/retention-machine.test.js stress/recovery-machine.test.js",
     "test:deep": "node stress/deep.mjs",
     "test:soak": "node --test stress/soak.test.js && node stress/longevity.mjs --check",
     "test:browser": "node --test stress/browser.test.js",

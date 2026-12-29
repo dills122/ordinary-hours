@@ -581,6 +581,8 @@ For an **existing timeline**, pass its exact `epoch` instead of `backstory`. Pas
 
 The browser saves after the first successful sample and then at most once per `interval` of forward simulated time (default one world day). `keep` defaults to eight recent checkpoints per identity. Concurrent tabs merge by simulation time. `await world.flush()` requests a save at the current sample, waits for queued writes and reports whether IndexedDB is available. If storage fails, `world.persistence` changes to `'memory'` and the painting can continue. A fresh page may need to replay. `createWorld` reports `'off'` and never writes to storage.
 
+If a write fails, keep the current world open while you [recover the visit or resolve a competing tab](docs/storage-recovery.md). Each checkpoint includes the full input journal since the last migration. A small `keep` value alone cannot cap the size of a save. See [five-year replay and storage measurements](docs/long-running-worlds.md).
+
 ### Load a fixed history in batches
 
 A new visitor, an evicted save or a rewind can still require a long replay. Set a finite budget appropriate to your schedule. Pass an `AbortSignal` to cancel when the scene closes.
