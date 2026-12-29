@@ -3,6 +3,11 @@ import { createWorld, createHistory, openWorld, DAY, HOUR, recurring, overnight,
   type SeasonalTransitionOptions, type Timeline, type CheckpointStatus,
   type KeyedCooldown, type SelectionContext, type TimelineTrace, type DurationContext,
   type NextOptions, type WorldEvent } from 'ordinary-hours'
+import { worldTime, type WorldTimeOptions } from 'ordinary-hours/helpers'
+
+const rate: WorldTimeOptions = { epoch: 0, speed: 24 }
+const instant = worldTime(rate, 60_000)
+if (instant !== 1_440_000) throw new Error('Fixed-rate clock')
 
 type State = { count: number }
 type Data = { shift: number }
@@ -158,6 +163,12 @@ if (false) {
   world.next('watch', { within: 'tomorrow' })
   // @ts-expect-error clock callbacks must be synchronous
   createWorld({ epoch: 0, clock: async () => 3 })
+  // @ts-expect-error speed is a number
+  worldTime({ epoch: 0, speed: '24' }, 60_000)
+  // @ts-expect-error the host must supply its own wall time
+  worldTime(rate)
+  // @ts-expect-error a clock returns milliseconds
+  const label: string = instant
   // @ts-expect-error durations must be numeric
   recurring({ every: 'hourly' })
 }

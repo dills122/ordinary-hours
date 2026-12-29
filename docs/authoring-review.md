@@ -28,40 +28,20 @@ This review used a clean npm archive install, a strict TypeScript consumer and s
 
 Use the existing `recurring`, `overnight`, `handoff` and `next` for ordinary schedules and transitions. Keep movement, paths, art and sound in each host.
 
-## Trial a fixed-rate clock
+## Fixed-rate clock decision
 
-For a known 24× speed, direct use is short. A fixed epoch and a minute of wall time give 24 minutes of world time.
+The checkout after alpha.9 adds [`worldTime`](../README.md#run-a-painting-at-a-fixed-speed) as a separate typed import. For a constant 24× rate, the same arithmetic can be written directly.
 
 ```js
-import { createWorld } from 'ordinary-hours'
+import { worldTime } from 'ordinary-hours/helpers'
 
 const epoch = Date.parse('2026-01-01T00:00:00Z')
-const world = createWorld({ seed: 'Pier', epoch,
-  clock: () => epoch + Math.floor((Date.now() - epoch) * 24) })
+const now = epoch + 60_000
+const direct = epoch + Math.floor((now - epoch) * 24)
+const scaled = worldTime({ epoch, speed: 24 }, now)
+console.log(direct === scaled) // true
 ```
 
-The reason to share this would be validation and consistent rounding across configurable speeds. Here is the TypeScript prototype used in the comparison. It can be copied into a host. **There is no published `ordinary-hours/helpers` entry point.**
+The helper centralizes validation and rounding. It requires a positive finite speed and safe integer milliseconds, rejects reads before the epoch and takes an explicit wall time. The host owns parsing, viewer offsets, pausing and changes of speed. No root module or classic script import changes.
 
-```ts
-export function worldTime(
-  { epoch, speed }: { epoch: number, speed: number },
-  now: number
-): number {
-  const elapsed = now - epoch
-  if (!Number.isSafeInteger(epoch) || !Number.isSafeInteger(now) ||
-      !Number.isSafeInteger(elapsed) || elapsed < 0 ||
-      !Number.isFinite(speed) || speed <= 0) throw new RangeError('Invalid clock')
-  const ticks = Math.floor(elapsed * speed)
-  if (!Number.isSafeInteger(ticks) || !Number.isSafeInteger(epoch + ticks)) {
-    throw new RangeError('Clock out of range')
-  }
-  return epoch + ticks
-}
-
-const clock = () => worldTime({ epoch: 0, speed: 24 }, 60_000)
-clock() // 1_440_000
-```
-
-**Comparison.** All 266 clock comparisons agreed for the 26 scene manifests at the revisions above. For each gallery's ten scenes and the six People Watching scenes, test elapsed times of 0, 1, 999 and 60,000 ms, one millisecond before a day, one day and 365 days. For People Watching, use viewer offsets of −8, 0 and +5.5 hours and apply the host offset before scaling. These checks compare clock arithmetic only. They do not measure rendering or establish full painting compatibility.
-
-**Before adding an export**, decide whether to reject a pre-epoch read as in the prototype, and whether paused or changing rates deserve separate semantics. All sampled speeds were positive integers. Include fractional rates, unsafe spans, overflow, invalid inputs, repeated reads, rewinds and explicit clock overrides in tests. Verify the typed subpath in an installed package, with no new runtime dependency or change to the core or classic bundle. Try it in two hosts and check that it simplifies their code. Until then, keep the recipe outside the public API.
+**Comparison.** The [gallery probes](../integrations/paintings/galleries.mjs) repeat 266 clock comparisons across the 26 scene manifests at the revisions above. For each gallery's ten scenes and the six People Watching scenes, test elapsed times of 0, 1, 999 and 60,000 ms, one millisecond before a day, one day and 365 days. For People Watching, use viewer offsets of −8, 0 and +5.5 hours and apply the host offset before scaling. The [full pass](../integrations/paintings/README.md) also checks visible data and saves.
