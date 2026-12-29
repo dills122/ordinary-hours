@@ -29,7 +29,8 @@ PW_ENGINE=webkit npm run test:browser
 | Command | What it checks |
 | --- | --- |
 | `npm test` | Time boundaries, deterministic replay, instance isolation, scene examples, malformed input, portable checkpoints, cancellation and step limits |
-| `npm run test:generated` | Generated cases (300 per property by default) cover state machines, malformed inputs, interpolation, arbitrary time jumps, log partitions, alpha.1 comparisons, forecasts and checkpoint round trips against published alpha.4 and alpha.5. A separate mailbox model checks player inputs, ties, cancellation, forecasts and loading earlier saves |
+| `npm run test:models` | Generated command sequences for the port, visitor storage, mailbox, resident visits and daily host history |
+| `npm run test:generated` | Runs the models plus properties for malformed inputs, interpolation, schedules, traces, checkpoints and compatibility with pinned releases. The default is 300 cases per property |
 | `npm run test:storage` | Concurrent fallback calls, failed writes, schema conflicts, unavailable storage, first visits, damaged records, out-of-order writes, retention and revision changes |
 | `npm run test:soak` | Each example advances through 3,650 days and 50,000 further frame reads, then rewinds and replays |
 | `npm run test:browser` | Six simultaneous tabs, restart with a persistent profile, tab isolation, reset, stale handles, storage failure, Node/browser agreement and checkpoint reloads |
@@ -38,9 +39,14 @@ PW_ENGINE=webkit npm run test:browser
 
 `npm run test:release` builds the ES module and classic script, compares module output with source and opens the jam starter offline in Chromium. The upgrade test loads the actual alpha.1 starter on a fixed clock, swaps only the runtime, upgrades the starter, reloads it, then returns to alpha.1. It compares the visitor seed and displayed frame throughout.
 
-For the larger deterministic run, set `FC_RUNS` to the number of cases **per property** and choose the random input generator's seed. This is independent of the painting's seed.
+### Run and replay the state machines
+
+Each model predicts what should happen after a sequence of commands. The [café model](stress/visits-machine.test.js) counts occupied seats and processes player actions one tick at a time. It checks active visits, accepted and rejected attempts, forecast results, log boundaries and save isolation through ties, rewinds and JSON restores. The [courier model](stress/history-machine.test.js) uses arithmetic to predict the records that should survive retention changes, failed steps, retries and loading an older save.
+
+Set `FC_RUNS` to the number of cases **per property** and choose the generator seed. This is independent of the painting's seed. The first command runs the models alone. The second includes the rest of the generated suite.
 
 ```sh
+FC_SEED=424242 FC_RUNS=5000 npm run test:models
 FC_SEED=20261228 FC_RUNS=20000 npm run test:generated
 ```
 
@@ -50,13 +56,25 @@ A failing property prints a seed, path and minimized example. Rerun only that te
 FC_SEED=123 FC_PATH='0:2:1' node --test --test-name-pattern='model-based playback' stress/machine.test.js
 ```
 
-The release planner tests cover a missing package before registration, a prerelease without a stable tag, a mismatched version or changelog entry, duplicate publications with matching and mismatched digests, and the stable release channel. To check the GitHub Actions files locally with actionlint installed, run `actionlint .github/workflows/*.yml`. Follow the [release instructions](https://github.com/dills122/living-timeline/blob/main/RELEASING.md) for an end-to-end rehearsal.
+For a command sequence that prints `replayPath`, supply that value as `FC_REPLAY_PATH` as well. Keep the same version of fast-check and the same generators while replaying. This example exercises the cooldown boundary after a pair of tied inputs.
+
+```sh
+FC_SEED=31415926 FC_PATH='2:0:0:0:0:0:0:1:1:10:4:7:7:6:6:7:6:6' FC_REPLAY_PATH='EGU:F' node --test stress/visits-machine.test.js
+```
+
+When a failure shrinks to a small example, turn it into a fixed regression test before changing the generator.
+
+### Release checks
+
+The release planner tests cover a missing package before registration, a prerelease without a stable tag, a mismatched version or changelog entry, duplicate publications with matching and mismatched digests, and the stable release channel. To check the GitHub Actions files locally with actionlint installed, run `actionlint .github/workflows/*.yml`. Follow the [release instructions](https://github.com/dills122/ordinary-hours/blob/main/RELEASING.md) for an end-to-end rehearsal.
 
 ## What the comparisons mean
 
 Use the [upgrade guide](docs/compatibility.md) to compare your own seeds, sample times and saves. Run `node tools/compare-farwell.mjs` after `npm ci` for a working example. The generated suite also checks unkeyed checkpoint bytes against alpha.7 and verifies that independent keyed visits keep their seeded results after a schedule edit.
 
 - The schedule properties compare recurring offsets to a tick scan, overnight ownership to independent day arithmetic and wrapped seasonal fades to absolute intervals. Generated seeks and restarts use hand-written alpha.1 schedules as their reference. The browser suite also checks the after-hours example across New Year and a reload.
+- The [calendar tests](stress/calendar.test.js) check overlapping views against a sorted list of starts and Detroit departures against a UTC minute scan using the 2026 offset changes.
+- The [trace tests](stress/trace.test.js) split an inspection interval and compare accepted starts, active events and subsequent saves with alpha.7. A separate browser check counts IndexedDB writes during successful and failed inspections.
 
 - The port model counts every tick in a small world. It derives docking, departure and delayed mail delivery from accepted arrivals. The real engine jumps between events. Each generated sequence applies 12–32 commands followed by two final comparisons. Commands include rewinding, reopening the world, editing returned data and reading history.
 - The storage model tracks expected seeds separately across keys, modes, replacement handles, tab changes and cleared stores. Native browser tests also exercise transactions and real browser shutdown.
