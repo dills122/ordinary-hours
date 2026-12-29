@@ -72,6 +72,7 @@ From this folder, use Node 20.11+ with no install step.
 npm run demo
 node examples/inspect.js garden Flint now
 node examples/inspect.js relay South 2026-01-01T00:34:00Z
+node examples/inspect.js garden Flint 2026-01-04T22:00:00Z --trace 48
 npm test
 ```
 
@@ -179,6 +180,24 @@ Create the world once. Read `world.at()` whenever you draw. The caller owns the 
 | `signals` | Values computed at the requested instant, such as a tide or a signal level. |
 
 A snapshot is detached from the live state. Keep state, payloads and signals JSON-compatible if you plan to send them over the wire. `world.events(from, to)` returns events **starting** in the half-open interval [from, to). It includes instantaneous events and omits progress. Use `at(from).active` to see what was already underway.
+
+### Find out why a visit is missing
+
+**Source checkout only.** Add `--trace 48` to the inspector command above for the next 48 hours. In the Flint garden, a bloom and moths are already visible. The next two rain attempts are still on cooldown. The report separates ongoing events and their progress, starts at the chosen instant, upcoming starts and rejected attempts. Without the flag the command prints the original snapshot.
+
+```js
+import { garden } from './examples/worlds.js'
+import { HOUR } from './src/index.js'
+
+const world = garden('Flint')
+const from = Date.parse('2026-01-04T22:00:00Z')
+const report = world.trace(from, from + 48 * HOUR, { limit: 50 })
+console.table(report.entries.filter(e => e.type === 'rain'))
+```
+
+`trace(from, to)` samples `active` at `from` and lists decisions in `[from, to)`. A timed start exactly at `from` belongs to both. An instant event appears only in `entries`. Each row has `time`, `type`, `id` and `outcome`. The outcome is `accepted` or the first failed check in evaluation order (`cooldown`, `chance`, `keyedCooldown`, `when`). Canceled attempts never reach selection.
+
+The default `limit` is 100 entries. Set a positive integer to change it. If `truncated` is true, narrow the interval or raise the limit. The replay still covers the interval and shares one `maxSteps` budget across catch-up and inspection. A checkpoint strictly before `from` can reduce the work. Callbacks run on a private replay, so keep them deterministic and free of external effects. Inspection leaves the live world and storage alone.
 
 ## Run on a game clock
 
@@ -345,6 +364,8 @@ Add Cal at the front of the list. Ada and Bea keep their IDs and durations (2,43
 - Opting in changes the draws once. Bump the checkpoint revision when adding or changing the key logic. During [migration](#upgrade-an-existing-save), active events keep their IDs and pending attempts use the new rules when they start. [Compare versions](docs/compatibility.md) before switching a live piece.
 
 ## Optional schedule helpers
+
+For overlapping views or days that follow a local clock, try the [rolling visits and Detroit dates recipes](docs/calendar.md). They show how to include earlier starts, evict independent plans and handle missing or repeated hours while preserving the engine's fixed clock.
 
 The alpha.4 helpers work with the existing planner, rules and signals. The published alpha.3 kit predates them. TypeScript users can import `PlanContext`, `EventContext`, `SignalContext`, `RecurringOptions` and `SeasonalTransitionOptions` as types for standalone callbacks and configuration.
 

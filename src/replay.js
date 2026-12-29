@@ -12,7 +12,7 @@ async function replay(work, target, record, maxSteps, options = {}) {
   let steps = 0
   for (;;) {
     signal?.throwIfAborted()
-    const part = work.advance(target, record, Math.min(budget - steps, batchSize, maxSteps))
+    const part = work.advance(target, { record, slice: Math.min(budget - steps, batchSize, maxSteps) })
     steps += part.steps
     onProgress?.({ steps, time: part.time, target, done: part.done })
     signal?.throwIfAborted()
@@ -118,11 +118,15 @@ export function playback(config, sample, options, checkpoint, storage, deeds) {
     } finally { readers-- }
   }
 
-  function history(from, to) {
+  function checkRange(from, to) {
     if (writing) throw new Error('World is busy')
     checkTime(from)
     if (!Number.isSafeInteger(to) || to < from) throw new RangeError('to must be an integer of at least ' + from)
     clock(to)
+  }
+
+  function history(from, to) {
+    checkRange(from, to)
     const log = []
     const record = event => { if (event.start >= from) log.push(event) }
     return { log, record }
@@ -131,7 +135,7 @@ export function playback(config, sample, options, checkpoint, storage, deeds) {
     const { log, record } = history(from, to)
     readers++
     try {
-      if (from < to) select(from, true).advance(to - 1, record)
+      if (from < to) select(from, true).advance(to - 1, { record })
     } finally { readers-- }
     return log
   }
@@ -142,6 +146,28 @@ export function playback(config, sample, options, checkpoint, storage, deeds) {
       if (from < to) await replay(select(from, true), to - 1, record, maxSteps, options)
     } finally { readers-- }
     return log
+  }
+
+  function trace(from, to, { limit = 100 } = {}) {
+    checkRange(from, to)
+    integer(limit, 'limit', 1)
+    const entries = []
+    let truncated = false
+    function decide(time, type, id, outcome) {
+      if (time < from || time >= to) return
+      if (entries.length === limit) truncated = true
+      else entries.push({ time, type, id, outcome })
+    }
+    readers++
+    try {
+      // Start strictly before the lower bound so ties at from are observable.
+      // Share one step budget across both advances. Never publish this cursor.
+      const work = select(from, true)
+      const { steps } = work.advance(from, { decide })
+      const active = structuredClone(work.visible(from))
+      if (to > from) work.advance(to - 1, { decide, steps })
+      return { active, entries, truncated }
+    } finally { readers-- }
   }
 
   function next(type, { within } = {}) {
@@ -156,7 +182,7 @@ export function playback(config, sample, options, checkpoint, storage, deeds) {
     const future = cursor(config, live.capture())
     readers++
     try {
-      return future.advance(target, undefined, undefined, type).event ?? null
+      return future.advance(target, { findType: type }).event ?? null
     } finally { readers-- }
   }
 
@@ -205,7 +231,7 @@ export function playback(config, sample, options, checkpoint, storage, deeds) {
     get epoch() { return config.epoch },
     get persistence() { return storage?.mode ?? 'off' },
     get deeds() { return structuredClone(journal.deeds) },
-    at, events, atAsync, eventsAsync, next, record, save, migrate: migratePoint,
+    at, events, atAsync, eventsAsync, trace, next, record, save, migrate: migratePoint,
     inspectCheckpoint: point => inspect(spec, point),
     restore: point => {
       if (writing || busy || readers) return false

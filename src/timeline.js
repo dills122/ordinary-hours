@@ -156,14 +156,20 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
     return time + '/' + index + '/' + type
   }
 
-  function start({ time, type, data, duration: override, id: deedId }) {
+  function start({ time, type, data, duration: override, id: deedId }, decide) {
     const rule = rules.get(type)
     const id = deedId ?? scheduledId(rule, type, time, data)
     const cooldown = rule.cooldown
     const previous = lastStart.get(type)
     const keyed = typeof cooldown === 'object'
-    if (!keyed && previous !== undefined && time - previous < cooldown) return
-    if (rule.chance < 1 && draw(seed, id, 'chance') >= rule.chance) return
+    if (!keyed && previous !== undefined && time - previous < cooldown) {
+      decide?.(time, type, id, 'cooldown')
+      return
+    }
+    if (rule.chance < 1 && draw(seed, id, 'chance') >= rule.chance) {
+      decide?.(time, type, id, 'chance')
+      return
+    }
     // Only accepted start/end hooks and the planner can write to living state.
     if (data === undefined) {
       data = rule.data ? structuredClone(rule.data(candidate(time, id))) : null
@@ -173,14 +179,20 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
       key = cooldown.by({ type, time, data: structuredClone(data) })
       if (!validKey(key)) throw new TypeError(type + '.cooldown.by must return a nonempty string or safe integer')
       const at = previous?.keys.get(key)
-      if (at !== undefined && time - at < cooldown.every) return
+      if (at !== undefined && time - at < cooldown.every) {
+        decide?.(time, type, id, 'keyedCooldown')
+        return
+      }
     }
     if (rule.when) {
       const ctx = candidate(time, id)
       ctx.data = structuredClone(data)
       const allowed = rule.when(ctx)
       if (typeof allowed !== 'boolean') throw new TypeError(type + '.when must return a boolean')
-      if (!allowed) return
+      if (!allowed) {
+        decide?.(time, type, id, 'when')
+        return
+      }
     }
     const duration = override ?? sample(rule.duration, seed, id, 'duration')
     const event = { id, type, start: time, end: time + duration, data }
@@ -195,6 +207,7 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
       active.set(id, event)
       enqueue({ time: event.end, finish: event })
     }
+    decide?.(time, type, id, 'accepted')
     return event
   }
 
@@ -205,8 +218,7 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
     })
   }
 
-  function advance(until, record, slice, findType) {
-    let steps = 0
+  function advance(until, { record, slice, findType, decide, steps = 0 } = {}) {
     while (true) {
       const next = queue[0]
       const deed = journal.deeds[applied]
@@ -226,7 +238,7 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
         // Keep the journal separate so new input can follow a same-day save.
         const scheduled = next?.time === time
         if (!scheduled) applied++
-        const event = start(scheduled ? queue.shift() : structuredClone(deed))
+        const event = start(scheduled ? queue.shift() : structuredClone(deed), decide)
         if (event) {
           if (event.type === findType) return { done: true, steps, time, event }
           record?.(event)
@@ -237,5 +249,5 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
   // All scheduled starts at the sampled time ran. Additional deeds have
   // independent IDs, so ordinary tie counters can restart empty on restore.
   const capture = () => structuredClone({ state, active, lastStart, queue, nextDay, applied })
-  return { advance, capture, snapshot: time => structuredClone({ state, active: visible(time) }) }
+  return { advance, capture, visible, snapshot: time => structuredClone({ state, active: visible(time) }) }
 }
