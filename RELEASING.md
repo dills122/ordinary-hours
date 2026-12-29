@@ -4,7 +4,9 @@ The npm package is `ordinary-hours`. Its source is [dills122/ordinary-hours](htt
 
 ## Choose the npm channel
 
-Use `npm view ordinary-hours dist-tags --json` before and after a release. The tag workflow advances `next` for prereleases. Leave `latest` on the original alpha.4 until the first stable release. Changing that default requires an explicit stable release decision. Before the first stable tag, review the release planner's guard for an existing prerelease on `latest`, test that transition and set the manifest's publish tag to `latest`. Subsequent stable releases must advance the stable version.
+Use `npm view ordinary-hours dist-tags --json` before and after a release. Keep `publishConfig.tag` in `package.json` on `next` for every prerelease, including release candidates. The workflow verifies the channel against the version in both the checkout and the installed archive.
+
+Leave `latest` on the original alpha.4 until an explicit stable release decision. In the first stable release commit, set `publishConfig.tag` to `latest` and remove the prerelease suffix from the package version. Rehearse on `main` before tagging. The planner permits a final version over its own prerelease or a higher major, minor or patch version. For example, both `0.3.0` and `1.0.0` can follow `0.3.0-alpha.4`. Publishing the stable version moves `latest` and leaves `next` alone. Retrying an identical published archive skips the upload and leaves both npm tags alone.
 
 For each new version, update the exact npm pin and jam ZIP link in the README. Keep earlier examples that demonstrate compatibility pinned to their named releases.
 

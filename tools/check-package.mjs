@@ -47,6 +47,13 @@ try {
   assert.deepEqual(JSON.parse(run(['upgrade.mjs', JSON.stringify(old.point)])), old)
   const metadata = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
   checkRepository(metadata)
+  // A new author should be able to paste the starter unchanged into either language.
+  const readme = await readFile(join(root, 'README.md'), 'utf8')
+  const ferry = readme.split('### First painting')[1]?.split('```js\n')[1]?.split('```')[0]
+  assert.ok(ferry, 'Missing first painting in the packaged README')
+  await writeFile(join(dir, 'ferry.mjs'), ferry)
+  assert.equal(run(['ferry.mjs']).trim(), 'Day · blue ferry 50% across')
+  await writeFile(join(dir, 'ferry.mts'), ferry)
   assert.equal(metadata.name, name)
   assert.equal(metadata.version, version)
   assert.ok(!metadata.private)
@@ -67,10 +74,12 @@ try {
   await cp(join(root, 'dist'), join(dir, 'kit'), { recursive: true })
   const tsc = fileURLToPath(import.meta.resolve('typescript/bin/tsc'))
   const strict = [tsc, '--strict', '--exactOptionalPropertyTypes', '--noUncheckedIndexedAccess',
-    '--verbatimModuleSyntax', '--target', 'ES2022', '--lib', 'ES2022']
+    '--verbatimModuleSyntax', '--target', 'ES2022']
+  const portable = [...strict, '--lib', 'ES2022']
   try {
-    run([...strict, '--module', 'NodeNext', '--noEmitOnError', 'consumer.mts', 'consumer-comparison.mts'])
-    run([...strict, '--module', 'ESNext', '--moduleResolution', 'bundler', '--noEmit',
+    run([...strict, '--lib', 'ES2022,DOM', '--module', 'NodeNext', '--noEmit', 'ferry.mts'])
+    run([...portable, '--module', 'NodeNext', '--noEmitOnError', 'consumer.mts', 'consumer-comparison.mts'])
+    run([...portable, '--module', 'ESNext', '--moduleResolution', 'bundler', '--noEmit',
       'consumer.mts', 'consumer-kit.mts', 'consumer-comparison.mts'])
   } catch (error) {
     console.error(error.stdout)
