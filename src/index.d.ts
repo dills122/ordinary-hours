@@ -101,6 +101,10 @@ export type StartContext<S, D = unknown> = EventContext<S, D> & {
   end(id: string): boolean
   cancel(type: string, matches?: (item: PendingStart<D>) => boolean): number
 }
+export type EndContext<S, D = unknown> = EventContext<S, D> & {
+  /** Queue one successor at the actual finish. Requires positive elapsed time. */
+  handoff(type: string, data?: D | null, duration?: number): void
+}
 export type SignalContext<S, D = unknown> = Moment<Readonly<S>, D> & Clock
 type Timing = number | readonly [number, number]
 
@@ -129,13 +133,13 @@ export interface Rule<S, D = unknown> {
   chance?: number
   /** Stable key per rule and timestamp, before chance and data generation.
    * Return a nonempty string or safe integer, or undefined for positional IDs.
-   * Only scheduled starts use this callback. Recorded actions keep their own IDs. */
+   * Recorded actions and handoffs have independent IDs and skip this callback. */
   occurrenceKey?(ctx: { type: string, time: number, data: D | undefined }): string | number | undefined
   cooldown?: number | KeyedCooldown<D>
   data?(ctx: SelectionContext<S, D>): D
   when?(ctx: SelectionContext<S, D> & { data: D | null }): boolean
   start?(ctx: StartContext<S, D>): void
-  end?(ctx: EventContext<S, D>): void
+  end?(ctx: EndContext<S, D>): void
 }
 
 export interface WorldOptions<S, Signals, D = unknown> {
