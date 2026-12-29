@@ -69,6 +69,38 @@ test('successful and failed inspections leave the last persisted world alone', a
   assert.deepEqual(result, { writes: 0, failed: true, progress: .25, next: 1 })
 })
 
+test('an overnight handoff resumes from IndexedDB with the same forecast and successor ID', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const page = await tab(await route(await browser.newContext()))
+  function sample(time) {
+    return page.evaluate(async time => {
+      const { openWorld } = await import('/src/index.js')
+      const w = await openWorld({
+        seed: 'Lanterns', epoch: 0, dayLength: 10, checkpoints: { key: 'route', revision: '1' },
+        // A cold replay to 10 takes five steps. The restored walk needs only three.
+        maxSteps: 3,
+        rules: {
+          walk: { at: 8, duration: 2, end({ handoff }) { handoff('rest', 'Ada') } },
+          rest: { duration: 3, end({ handoff }) { handoff('home', 'Ada', 2) } },
+          home: {}
+        }
+      })
+      const [current] = w.at(time).active
+      const next = time < 13 ? w.next(time < 10 ? 'rest' : 'home', { within: 3 }) : null
+      if (!await w.flush()) throw new Error('Expected IndexedDB')
+      return { current, next }
+    }, time)
+  }
+  const walk = await sample(9)
+  await page.reload()
+  const rest = await sample(10)
+  assert.deepEqual(rest.current, { ...walk.next, progress: 0 })
+  await page.reload()
+  const home = await sample(13)
+  assert.deepEqual(home.current, { ...rest.next, progress: 0 })
+})
+
 test('keyed visits keep active and pending IDs across an IndexedDB reload', async t => {
   const browser = await engine.launch(launchOptions)
   t.after(() => browser.close())

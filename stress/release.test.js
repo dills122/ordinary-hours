@@ -54,6 +54,11 @@ test('the two offline builds expose the same scheduling helpers', async () => {
       }).events(0, 2).find(e => e.data === 'May').id
     }
     assert.equal(visitId(['May']), visitId(['Otto', 'May']))
+    const street = api.createWorld({ seed: 'late', epoch: 0, rules: {
+      walk: { at: 0, duration: 2, end({ handoff }) { handoff('supper', 'May', 1) } },
+      supper: {}
+    } })
+    assert.equal(street.at(2).active[0].data, 'May')
     assert.equal(w.trace(22, 23).entries[0].outcome, 'accepted')
     assert.equal(api.seasonalTransition(99, { start: 98, end: 3, period: 100, fadeIn: 2 }), .5)
   }

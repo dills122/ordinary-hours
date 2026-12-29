@@ -1,5 +1,5 @@
 import { createWorld, DAY, HOUR, recurring, overnight, seasonalTransition,
-  type PlanContext, type EventContext, type SignalContext, type RecurringOptions,
+  type PlanContext, type EventContext, type EndContext, type SignalContext, type RecurringOptions,
   type SeasonalTransitionOptions, type Timeline, type CheckpointStatus,
   type KeyedCooldown, type SelectionContext, type TimelineTrace } from 'ordinary-hours'
 
@@ -31,6 +31,24 @@ if (frame.state.count !== 2 || frame.signals.lights !== 1 ||
   throw new Error('Wrong overnight frame')
 }
 const saved = { key: 'harbour', revision: '1' }
+function relieve({ event, handoff }: EndContext<State, Data>) {
+  handoff('rest', event.data, 2)
+  // @ts-expect-error handoff payloads must match Data
+  if (false) handoff('rest', { other: 1 })
+}
+const shift = createWorld<State, {}, Data>({ seed: 'port', epoch: 0, initial: { count: 0 },
+  rules: {
+    watch: { at: 0, duration: 1, data: () => ({ shift: 7 }), end: relieve },
+    rest: { end({ handoff, event }) { handoff('report', event.data) } },
+    report: { start(ctx) {
+      // @ts-expect-error only an end hook can request a handoff
+      if (false) ctx.handoff('watch')
+    } }
+  }
+})
+if (shift.at(1).active[0]?.data?.shift !== 7 || shift.events(3, 4)[0]?.type !== 'report') {
+  throw new Error('Shift handoff')
+}
 const extra = createWorld<State, {}, Data>({ seed: 's', epoch: 0, checkpoints: saved, initial: { count: 0 },
   rules: { watch: { start({ cancel, end, state }) {
     cancel('watch', item => item.data?.shift === 12)

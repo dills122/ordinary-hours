@@ -2,6 +2,15 @@ import { choices, draw } from './random.js'
 import { validKey } from './cooldown.js'
 
 const unread = Symbol('unread')
+const handoffPrefix = 'handoff/'
+
+// A deed can finish an activity after a save at this very tick. Tie counters
+// are gone by then. One successor per finish, strictly later than its parent
+// started, makes the root ID and finish time unique even across such restores.
+function handoffId({ id, end }, type) {
+  const root = id.startsWith(handoffPrefix) ? JSON.parse(id.slice(handoffPrefix.length))[2] : id
+  return handoffPrefix + JSON.stringify([end, type, root])
+}
 
 function sample(value, seed, id, key) {
   if (!Array.isArray(value)) return value
@@ -79,14 +88,16 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
     }
   }
 
-  function scheduler(time, minDelay) {
+  function scheduler(time, minDelay, parent) {
     return (type, delay, data, duration) => {
       if (!rules.has(type)) throw new Error('Unknown rule ' + type)
       if (!Number.isSafeInteger(delay) || delay < minDelay) throw new RangeError('Invalid delay for ' + type)
       if (duration !== undefined && (!Number.isSafeInteger(duration) || duration < 0)) {
         throw new RangeError('Invalid duration for ' + type)
       }
-      enqueue({ type, time: time + delay, data: structuredClone(data), duration })
+      const item = { type, time: time + delay, data: structuredClone(data), duration }
+      if (parent) item.id = handoffId(parent, type)
+      enqueue(item)
     }
   }
 
@@ -156,9 +167,9 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
     return time + '/' + index + '/' + type
   }
 
-  function start({ time, type, data, duration: override, id: deedId }, decide) {
+  function start({ time, type, data, duration: override, id: assignedId }, decide) {
     const rule = rules.get(type)
-    const id = deedId ?? scheduledId(rule, type, time, data)
+    const id = assignedId ?? scheduledId(rule, type, time, data)
     const cooldown = rule.cooldown
     const previous = lastStart.get(type)
     const keyed = typeof cooldown === 'object'
@@ -213,9 +224,19 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
 
   function finish(event) {
     active.delete(event.id)
-    rules.get(event.type).end?.({
-      ...context(event.end, ['end', event.id]), event: structuredClone(event), after: scheduler(event.end, 1)
-    })
+    const onEnd = rules.get(event.type).end
+    if (!onEnd) return
+    let available = true
+    function handoff(type, data, duration) {
+      if (!available) throw new Error('Use handoff once inside the end hook')
+      if (event.end === event.start) throw new RangeError('A handoff requires positive elapsed time')
+      available = false
+      scheduler(event.end, 0, event)(type, 0, data, duration)
+    }
+    try {
+      onEnd({ ...context(event.end, ['end', event.id]), event: structuredClone(event),
+        after: scheduler(event.end, 1), handoff })
+    } finally { available = false }
   }
 
   function advance(until, { record, slice, findType, decide, steps = 0 } = {}) {
@@ -247,7 +268,7 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
     }
   }
   // All scheduled starts at the sampled time ran. Additional deeds have
-  // independent IDs, so ordinary tie counters can restart empty on restore.
+  // independent IDs, as do their handoffs, so tie counters can restart empty.
   const capture = () => structuredClone({ state, active, lastStart, queue, nextDay, applied })
   return { advance, capture, visible, snapshot: time => structuredClone({ state, active: visible(time) }) }
 }
