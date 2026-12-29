@@ -14,14 +14,15 @@ const run = (args, cwd = dir) => execFileSync(process.execPath, args, {
 })
 const npm = [process.env.npm_execpath, '--cache', join(dir, 'cache'), '--offline', '--ignore-scripts']
 const pack = cwd => join(dir, run([...npm, 'pack', '--silent', '--pack-destination', dir], cwd).trim())
-const install = [...npm, 'install', '--no-audit', '--no-fund', '--package-lock=true']
+const install = [...npm, 'install', '--engine-strict', '--no-audit', '--no-fund', '--package-lock=true']
 try {
   const { name, version } = JSON.parse(await readFile('package.json', 'utf8'))
   assert.equal(name, 'ordinary-hours')
   const archive = process.argv[2] ? resolve(process.argv[2]) : pack(process.cwd())
   const files = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' }).trim().split(/\r?\n/)
     .map(file => file.replace(/^package\//, ''))
-  for (const path of ['src/index.js', 'src/index.d.ts', 'dist/ordinary-hours.global.js',
+  for (const path of ['src/index.js', 'src/index.d.ts', 'src/helpers.js', 'src/helpers.d.ts',
+    'dist/ordinary-hours.global.js',
     'dist/ordinary-hours.global.d.ts', 'dist/living-timeline.global.d.ts',
     'dist/ordinary-hours.js', 'dist/ordinary-hours.d.ts', 'dist/living-timeline.global.js',
     'dist/living-timeline.js', 'dist/living-timeline.d.ts', 'dist/world.js', 'dist/index.html',

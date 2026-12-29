@@ -5,6 +5,7 @@ import * as testing from 'ordinary-hours/testing'
 
 assert.deepEqual(Object.keys(testing), ['compare'])
 assert.equal('compare' in current, false)
+assert.equal('worldTime' in current, false)
 const before = { ...pinned, version: 'alpha.7' }
 const after = { ...current, version: 'candidate' }
 const seed = 'Sidewalk'

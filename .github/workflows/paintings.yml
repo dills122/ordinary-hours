@@ -1,0 +1,45 @@
+name: Painting compatibility
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*-rc.*']
+  pull_request:
+    paths:
+      - '.github/workflows/paintings.yml'
+      - 'integrations/paintings/*.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.event_name != 'push' || !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Check scene data, event logs and saves in both directions
+        run: npm run --silent test:paintings > "$RUNNER_TEMP/paintings.json"
+        env:
+          TZ: UTC
+      - name: Summarize coverage and gaps
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -s "$RUNNER_TEMP/paintings.json" ]; then
+            node integrations/paintings/summary.mjs "$RUNNER_TEMP/paintings.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: painting-compatibility
+          path: ${{ runner.temp }}/paintings.json
+          if-no-files-found: error
+          retention-days: 30

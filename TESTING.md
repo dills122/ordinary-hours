@@ -6,11 +6,11 @@ The engine fits pieces that can reconstruct their world from a clock, seed and d
 
 The runtime has zero package dependencies. Development tests use fast-check, fake-indexeddb, Playwright, TypeScript and pinned releases of the engine. The full suite runs locally. Browser tests intercept a local test origin and create disposable profiles.
 
-The [café integration](integrations/open-all-night/README.md) compares both timeline data and rendered frames against an independent checkout of the original piece.
+The [29-painting pass](integrations/paintings/README.md) compares visible data, events, saves and rollback with pinned host code. The separate [café integration](integrations/open-all-night/README.md) compares timeline data and rendered frames against an independent checkout of the original piece.
 
 ## Reproduce the checks
 
-Use Node 20.11+ and npm. `npm test` runs the core tests without installing anything. For the larger suites, run these commands inside a source checkout.
+Use Node 20.11+ for the runtime and Node 24 for development. `npm test` runs the core tests without installing anything. See the [browser and Node matrices](docs/runtime-matrix.md) for CI schedules and reproduction steps. For the larger suites, run these commands inside a source checkout.
 
 ```sh
 npm ci
@@ -32,6 +32,8 @@ PW_ENGINE=webkit npm run test:browser
 | `npm run test:models` | Generated commands for the port, visitor storage, mailbox, resident visits, handoffs, host history, migrations, competing tabs, overlapping reads, cross-version saves and releases |
 | `npm run test:generated` | Runs the models plus properties for malformed inputs, interpolation, schedules, traces, checkpoints and compatibility with pinned releases. The default is 300 cases per property |
 | `npm run test:deep` | Repeats the generated suite with three fixed seeds and 1,000 cases per property per seed. Stops on the first failing seed |
+| `npm run test:painting-adapters` | Offline fixtures that detect missing or changed cast members, clock drift, empty probes and shared host failures |
+| `npm run --silent test:paintings` | Separate integration run with pinned external sources. Prints JSON for each upgrade and rollback. See the [sample report](integrations/paintings/report.md) |
 | `npm run test:storage` | Concurrent fallback calls, failed writes, schema conflicts, unavailable storage, first visits, damaged records, out-of-order writes, retention and revision changes |
 | `npm run test:soak` | Each example advances through 3,650 days and 50,000 further frame reads, then rewinds and replays |
 | `npm run test:browser` | Six simultaneous tabs, competing game saves, restart with a persistent profile, tab isolation, reset, stale handles, storage failure, Node/browser agreement and checkpoint reloads |
@@ -46,7 +48,9 @@ The [comparison consumer](tools/consumer-comparison.mts) imports `ordinary-hours
 
 ### Exercise failures and recovery
 
-Run `npm run test:deep` before a release for a longer pass over all the generated tests. This uses seeds `424242`, `-179127` and `987654321` in separate processes. At 61 properties the default run generates 183,000 cases. Change the size with `FC_RUNS=5000 npm run test:deep`. The ordinary `npm run check` includes the same properties at the shorter default and checks the real browsers and package separately.
+Run `npm run test:deep` before a release for a longer pass over all the generated tests. This uses seeds `424242`, `-179127` and `987654321` in separate processes. At 63 properties the default run generates 189,000 cases. Change the size with `FC_RUNS=5000 npm run test:deep`. The ordinary `npm run check` includes the same properties at the shorter default and checks the real browsers and package separately.
+
+The [fixed-rate clock properties](stress/clock.test.js) compare integer rates with exact arithmetic. A command model drives a fractional clock through overrides, failed reads, rewinds and restores while tracking the next scheduled bell.
 
 The [Deep property tests workflow](.github/workflows/deep.yml) runs on Mondays at 04:23 UTC, independently of pull requests and releases. Each new run adds its GitHub run number to the three local seeds. A rerun keeps the same seeds. The job prints the seeds and case count before starting, stops on the first failure and has a 15-minute limit.
 
