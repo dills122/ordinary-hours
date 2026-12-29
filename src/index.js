@@ -79,10 +79,10 @@ function timeSource(clock) {
 
 export async function openWorld(options) {
   if (typeof window === 'undefined') throw new Error('openWorld requires a browser window')
-  const { backstory = 0, dayLength = DAY } = options
+  const { epoch, backstory = 0, dayLength = DAY } = options
   const checkpoints = validateOptions(options.checkpoints, dayLength)
   integer(backstory, 'backstory', 0)
-  if (options.epoch !== undefined && options.backstory !== undefined) throw new TypeError('Choose either epoch or backstory')
+  if (epoch !== undefined && options.backstory !== undefined) throw new TypeError('Choose either epoch or backstory')
   if (options.seed !== undefined && (typeof options.seed !== 'string' || !options.seed.length)) {
     throw new TypeError('A seed string is required')
   }
@@ -90,18 +90,16 @@ export async function openWorld(options) {
   const visit = options.seed === undefined ? await openSeed(checkpoints.key) : null
   const seed = visit?.seed ?? options.seed
   const storage = persistence(checkpoints.key, seed, visit?.mode !== 'memory')
-  const epoch = options.epoch === undefined
-    ? await storage.firstVisit(timestamp(now() - backstory, 'epoch'))
-    : options.epoch
-  return build({ ...options, checkpoints, seed, epoch }, storage, now)
+  return build({ ...options, checkpoints, seed, epoch, backstory }, storage, now)
 }
 
 function build({
   seed = freshSeed(), epoch, dayLength = DAY, initial = {}, rules = {}, plan, signals, maxSteps = 250_000,
-  checkpoints, checkpoint, clock: source, deeds
+  checkpoints, checkpoint, clock: source, deeds, backstory = 0
 }, storage, now = timeSource(source)) {
   if (typeof seed !== 'string' || !seed.length) throw new TypeError('A seed string is required')
-  timestamp(epoch, 'epoch')
+  const personal = storage && epoch === undefined
+  const start = timestamp(personal ? now() - backstory : epoch, 'epoch')
   integer(dayLength, 'dayLength', 1)
   integer(maxSteps, 'maxSteps', 1)
   const definitions = prepare(rules, dayLength)
@@ -110,7 +108,18 @@ function build({
   const origin = structuredClone(typeof initial === 'function'
     ? callback(initial, 'initial')(choices(seed, 'initial')) : initial)
 
-  function clock(time, field = 'time') {
+  // A competing tab can establish another epoch during restoration. Only the
+  // clock and playback depend on that choice. Prepare the author's state once.
+  function open(epoch) {
+    const clock = worldClock(seed, epoch, dayLength)
+    const config = { seed, epoch, origin, dayLength, clock, now, rules: definitions, plan: planner, maxSteps }
+    return playback(config, sample, checkpoints, checkpoint, storage, deeds)
+  }
+  return personal ? storage.firstVisit(start, open) : open(start)
+}
+
+function worldClock(seed, epoch, dayLength) {
+  return function clock(time, field = 'time') {
     timestamp(time, field)
     if (time < epoch) throw new RangeError(field + ' is before the epoch (' + epoch + ' milliseconds)')
     const elapsed = timestamp(time - epoch, 'time since epoch')
@@ -124,7 +133,4 @@ function build({
     }
     return { time, day: Math.floor(elapsed / dayLength), dayProgress: phase(dayLength), phase, drift }
   }
-
-  const config = { seed, epoch, origin, dayLength, clock, now, rules: definitions, plan: planner, maxSteps }
-  return playback(config, sample, checkpoints, checkpoint, storage, deeds)
 }
