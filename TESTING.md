@@ -42,20 +42,27 @@ PW_ENGINE=webkit npm run test:browser
 
 The [npm consumer](tools/consumer.mts) checks inferred and explicit payloads, nested reads, duration selectors, filters, handoffs and daily records. Negative examples must fail type checking. The [kit consumer](tools/consumer-kit.mts) uses both offline module names and both global declarations together. The checks use `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess` and `verbatimModuleSyntax` with only the ES2022 library.
 
+The [comparison consumer](tools/consumer-comparison.mts) imports `ordinary-hours/testing` from the installed archive. A [JavaScript fixture](tools/consumer-testing.mjs) checks that an empty event log cannot hide a missing guest after restore.
+
 ### Exercise failures and recovery
 
-Run `npm run test:deep` before a release for a longer pass over all the generated tests. This uses seeds `424242`, `-179127` and `987654321` in separate processes. At 54 properties the default run generates 162,000 cases. Change the size with `FC_RUNS=5000 npm run test:deep`. Use a single test file for [replaying a failure](#run-and-replay-the-state-machines). The ordinary `npm run check` includes the same properties at the shorter default and checks the real browsers and package separately.
+Run `npm run test:deep` before a release for a longer pass over all the generated tests. This uses seeds `424242`, `-179127` and `987654321` in separate processes. At 55 properties the default run generates 165,000 cases. Change the size with `FC_RUNS=5000 npm run test:deep`. The ordinary `npm run check` includes the same properties at the shorter default and checks the real browsers and package separately.
 
-To focus on the seven recovery properties, run
+The [Deep property tests workflow](.github/workflows/deep.yml) runs on Mondays at 04:23 UTC, independently of pull requests and releases. Each new run adds its GitHub run number to the three local seeds. A rerun keeps the same seeds. The job prints the seeds and case count before starting, stops on the first failure and has a 15-minute limit.
+
+To reproduce a failure on the same commit, copy the logged `FC_SEED=… FC_RUNS=1000 npm run test:generated` command after `npm ci`. To repeat one seed on GitHub, choose **Actions → Deep property tests → Run workflow** and enter the signed seed. Leave it blank to try three fresh seeds. For the minimized example, [run the failing test alone](#run-and-replay-the-state-machines) with the reported `FC_PATH` and any `FC_REPLAY_PATH`.
+
+To focus on the eight recovery properties, run
 
 ```sh
-FC_SEED=424242 FC_RUNS=1000 node --test stress/async-replay.test.js stress/rollback.test.js stress/migration-machine.test.js stress/tabs-machine.test.js
+FC_SEED=424242 FC_RUNS=1000 node --test stress/async-replay.test.js stress/rollback.test.js stress/migration-machine.test.js stress/tabs-machine.test.js stress/first-visit-machine.test.js
 ```
 
 - [Batched reads](stress/async-replay.test.js) overlap a frame and a log query. A list of expected ticks predicts every batch boundary as passengers finish walks, the gate opens and the passengers take seats. Abort even at the final progress report, throw from the progress callback or run out of steps. Check the previous save, next forecast and ability to record another action.
 - [Rollback fuzzing](stress/rollback.test.js) changes player input prefixes, nests unrepresentable values inside payloads and interrupts cancellation after an action has already edited the world. A rejected action must leave its ID available and preserve queued events.
 - [Repeated migration](stress/migration-machine.test.js) tracks ticket times and the revision governing each start. It checks that a migration keeps active durations, preserves later deeds and applies new rules to pending starts through rewinds, save eviction and reloads.
 - [Competing tabs](stress/tabs-machine.test.js) race two writers in a fresh in-memory IndexedDB instance per case. Either may win. A separate reader must see only the winning branch and its deliveries. The [browser suite](stress/browser.test.js) repeats the conflict in two pages and reloads the losing tab against real IndexedDB.
+- [First visits](stress/first-visit-machine.test.js) start with rejected opens, race two valid clocks against another failure and reload after recording an action. Only a successful implicit open may establish the epoch. Check durable storage and page memory separately. The browser regression reloads one simulated day after a rejected rule.
 
 ### Run and replay the state machines
 

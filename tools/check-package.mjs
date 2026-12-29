@@ -28,7 +28,10 @@ try {
     'examples/after-hours.js', 'examples/post-office.js', 'LICENSE', 'README.md', 'CHANGELOG.md']) {
     assert.ok(files.includes(path), 'Missing ' + path)
   }
+  const testing = ['tools/compare.mjs', 'tools/compare.d.mts', 'tools/outcomes.mjs']
+  for (const path of testing) assert.ok(files.includes(path), 'Missing ' + path)
   for (const path of files) {
+    if (testing.includes(path)) continue
     assert.match(path, /^(src\/|dist\/|examples\/|LICENSE$|package\.json$|README\.md$|CHANGELOG\.md$|TESTING\.md$)/)
   }
   await writeFile(join(dir, 'package.json'), '{"private":true,"type":"module"}')
@@ -56,19 +59,25 @@ try {
   }
   await copyFile('tools/consumer.mts', join(dir, 'consumer.mts'))
   await copyFile('tools/consumer-kit.mts', join(dir, 'consumer-kit.mts'))
+  // Mirror a pinned npm alias without contacting the registry.
+  await cp('node_modules/ordinary-hours-alpha7', join(dir, 'node_modules/ordinary-hours-pinned'), { recursive: true })
+  await copyFile('tools/consumer-testing.mjs', join(dir, 'consumer-testing.mjs'))
+  await copyFile('tools/consumer-comparison.mts', join(dir, 'consumer-comparison.mts'))
+  run(['consumer-testing.mjs'])
   await cp(join(root, 'dist'), join(dir, 'kit'), { recursive: true })
   const tsc = fileURLToPath(import.meta.resolve('typescript/bin/tsc'))
   const strict = [tsc, '--strict', '--exactOptionalPropertyTypes', '--noUncheckedIndexedAccess',
     '--verbatimModuleSyntax', '--target', 'ES2022', '--lib', 'ES2022']
   try {
-    run([...strict, '--module', 'NodeNext', '--noEmitOnError', 'consumer.mts'])
+    run([...strict, '--module', 'NodeNext', '--noEmitOnError', 'consumer.mts', 'consumer-comparison.mts'])
     run([...strict, '--module', 'ESNext', '--moduleResolution', 'bundler', '--noEmit',
-      'consumer.mts', 'consumer-kit.mts'])
+      'consumer.mts', 'consumer-kit.mts', 'consumer-comparison.mts'])
   } catch (error) {
     console.error(error.stdout)
     throw error
   }
   run(['consumer.mjs'])
+  run(['consumer-comparison.mjs'])
   console.log(name, version, files.length, 'files. Offline alpha.4 upgrade, clean install, declarations and runtime passed.')
 } finally {
   await rm(dir, { recursive: true, force: true })

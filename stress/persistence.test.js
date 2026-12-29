@@ -92,6 +92,46 @@ test('a bad option cannot silently set the epoch of a later first visit', async 
   await assert.rejects(open({ epoch: undefined, backstory: -1 }), /backstory/)
 })
 
+test('rejected first visits leave no start time, even after loading a saved game', async t => {
+  setup(t)
+  // A shared game with an explicit epoch can already exist at the proposed time.
+  const shared = await open()
+  const deed = shared.record('lay', null, 1)
+  assert.equal(await shared.flush(), true)
+
+  let time = 0
+  const personal = { epoch: undefined, clock: () => time }
+  await assert.rejects(open({ ...personal, rules: { lay: { duration: -1 } } }), /lay.duration/)
+  await assert.rejects(open({ ...personal, deeds: [] }), /stored game checkpoint/)
+  time = 125
+  const retry = await open({ ...personal, backstory: 25 })
+  assert.equal(retry.epoch, 100)
+  assert.equal(retry.at().day, 0)
+  assert.deepEqual(retry.deeds, [])
+  assert.equal(await retry.flush(), true)
+  assert.deepEqual((await open()).deeds, [deed])
+})
+
+test('racing first visits share a start time and run each initializer and clock once', async t => {
+  setup(t)
+  const counts = [0, 0]
+  const clocks = [0, 0]
+  const worlds = await Promise.all([100, 500].map((time, i) => open({
+    epoch: undefined, clock() { clocks[i]++; return time },
+    initial() { counts[i]++; return { eggs: 0 } }
+  })))
+  assert.deepEqual(counts, [1, 1])
+  assert.deepEqual(clocks, [1, 1])
+  const epoch = worlds[0].epoch
+  assert.ok(epoch === 100 || epoch === 500)
+  for (const world of worlds) {
+    assert.equal(world.epoch, epoch)
+    assert.deepEqual(world.at(600), engine.createWorld({ ...options, epoch }).at(600))
+    assert.equal(await world.flush(), true)
+  }
+  assert.equal((await open({ epoch: undefined, clock: () => 700 })).epoch, epoch)
+})
+
 test('a blocked checkpoint database falls back immediately and closes a late connection', async t => {
   setup(t)
   let closed = false

@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- A rejected `openWorld` no longer sets the first visit's start time. Existing epochs, seeds and save formats are unchanged.
+- Compare installed engine versions and visible host output with the typed `ordinary-hours/testing` entry point for Node.
+
 ## 0.3.0-alpha.8 · Connected activities and replay tools
 
 - Call `handoff(type, data?, duration?)` in an end hook to start the next activity at the exact finish, including an early finish. A handoff requires positive elapsed time. Existing queued starts at that instant keep their order.
