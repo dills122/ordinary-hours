@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Import the typed `worldTime({ epoch, speed }, now)` helper from `ordinary-hours/helpers` to convert wall time at a fixed rate. The root module and standalone browser bundles keep their existing exports.
 - Overlapping frame reads keep the most recently requested successful frame for forecasts, saves and future inputs. Older reads still return their own results. A later request can intentionally rewind.
 - Cancelling a batched read before publication now rejects with the original abort reason, including one-batch reads, the final progress callback and empty event logs.
 
