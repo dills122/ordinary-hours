@@ -3,6 +3,17 @@ export const MINUTE = 60 * SECOND
 export const HOUR = 60 * MINUTE
 export const DAY = 24 * HOUR
 
+// Validate before arithmetic. Even constructing an error must not coerce a host object.
+export function timestamp(value, field) {
+  if (Number.isSafeInteger(value)) return value
+  if (!Number.isFinite(value)) throw new RangeError(field + ' must be finite. Supply integer milliseconds.')
+  if (!Number.isInteger(value)) {
+    throw new RangeError(field + ' must use integer milliseconds. Convert fractional times before calling the engine.')
+  }
+  throw new RangeError(field + ' must be a safe integer in milliseconds (' +
+    Number.MIN_SAFE_INTEGER + ' to ' + Number.MAX_SAFE_INTEGER + ').')
+}
+
 export function integer(value, label, min = Number.MIN_SAFE_INTEGER) {
   if (!Number.isSafeInteger(value) || value < min) {
     throw new RangeError(label + ' must be an integer of at least ' + min)
