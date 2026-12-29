@@ -44,7 +44,7 @@ Use the existing `recurring`, `overnight`, `handoff` and `next` for ordinary sch
 
 ## Fixed-rate clock decision
 
-The checkout after alpha.9 adds [`worldTime`](../README.md#run-a-painting-at-a-fixed-speed) as a separate typed import. For a constant 24× rate, the same arithmetic can be written directly.
+The first 1.0 release candidate adds [`worldTime`](../README.md#run-a-painting-at-a-fixed-speed) as a separate typed import. For a constant 24× rate, the same arithmetic can be written directly.
 
 ```js
 import { worldTime } from 'ordinary-hours/helpers'

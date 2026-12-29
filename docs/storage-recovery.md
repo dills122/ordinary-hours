@@ -14,7 +14,7 @@ After a player action, wait for `await world.flush()` before showing a saved ind
 
 For a game with one writer, keep the original definition, seed, epoch, key, day length and revision. Pause input while recovering. Use a fresh `openWorld` and supply the complete action list. A visitor returning without storage access may be seeing a different world. Verify the identity before trying to continue it.
 
-This example assumes a known, previously saved visit, a failed browser write and no change to the game definition. The retry at an already saved timestamp requires the fix after alpha.9.
+This example assumes a known, previously saved visit, a failed browser write and no change to the game definition. The retry at an already saved timestamp requires 1.0.0-rc.1 or later.
 
 ```js
 import { openWorld } from 'ordinary-hours'

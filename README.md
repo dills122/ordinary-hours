@@ -8,14 +8,14 @@ Pass a seed, a starting time and a few rules. Jump to any later instant, rewind 
 
 ## Install Ordinary Hours
 
-**For a new jam entry**, pin alpha.9 and keep the lockfile with your painting. An existing entry can keep its original version.
+**Try the first 1.0 release candidate** in a new project or a copy of your painting. Pin the version and keep the lockfile. Leave published entries on their existing version.
 
 ```sh
-npm install --save-exact ordinary-hours@0.3.0-alpha.9
+npm install --save-exact ordinary-hours@1.0.0-rc.1
 npm ls ordinary-hours --depth=0
 ```
 
-**For offline use**, download the [alpha.9 jam kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.9/ordinary-hours-jam-kit-v0.3.0-alpha.9.zip). Unzip it, open `index.html` and edit `world.js`.
+**For offline use**, download the [1.0.0-rc.1 jam kit](https://github.com/dills122/ordinary-hours/releases/download/v1.0.0-rc.1/ordinary-hours-jam-kit-v1.0.0-rc.1.zip). Unzip it, open `index.html` and edit `world.js`.
 
 ### First painting
 
@@ -71,14 +71,14 @@ For a browser without a build step, copy `dist/ordinary-hours.global.js` and use
 
 ### Check your version
 
-**To try the newest prerelease**, use `next` in a scratch project. A plain `npm install ordinary-hours` in a new project follows `latest`. At the alpha.9 release, `latest` still points to alpha.4. Prereleases advance `next`. Check the live tags before choosing a version.
+**To try the newest prerelease**, use `next` in a scratch project. A plain `npm install ordinary-hours` in a new project follows `latest`. For this release candidate, `latest` stays on alpha.4. Prereleases advance `next`. Check the live tags before choosing a version.
 
 ```sh
 npm view ordinary-hours dist-tags --json
 npm install ordinary-hours@next
 ```
 
-The [alpha.8 kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.8/ordinary-hours-jam-kit-v0.3.0-alpha.8.zip) and [earlier kits](https://github.com/dills122/ordinary-hours/releases) remain available.
+The [alpha.9 kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.9/ordinary-hours-jam-kit-v0.3.0-alpha.9.zip), [alpha.8 kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.8/ordinary-hours-jam-kit-v0.3.0-alpha.8.zip) and [earlier kits](https://github.com/dills122/ordinary-hours/releases) remain available.
 
 ## Existing jam release · Living Timeline
 
@@ -270,7 +270,7 @@ For a world on wall time, use `world.at()` with the default clock. Animation tim
 
 ### Run a painting at a fixed speed
 
-**Unreleased, after alpha.9.** Import `worldTime` from `ordinary-hours/helpers` in a Node or browser module project. The helper stays separate from the main import and the offline global.
+**New in 1.0.0-rc.1.** Import `worldTime` from `ordinary-hours/helpers` in a Node or browser module project. The helper stays separate from the main import and the offline global.
 
 ```js
 import { createWorld, MINUTE } from 'ordinary-hours'
@@ -619,7 +619,7 @@ const log = await world.eventsAsync(Math.max(world.epoch, now - DAY), now, optio
 
 These reads yield between batches. The default batch size is 1,000 steps and the default total budget is `maxSteps`. The budget covers **all** batches. Cancellation or exhaustion rejects the promise without installing a partial cursor. Continue using `world.at()` for normal playback. A single slow callback still runs synchronously.
 
-**In the checkout after alpha.9**, the newest successful frame request wins, including an intentional rewind. An older `atAsync` can still return its own frame. It cannot replace a newer completed `at` or `atAsync` frame, advance the input boundary or trigger an automatic save. Ignore outdated results in your renderer or abort the old request. Wait for pending reads to settle before calling `record`.
+**Starting with 1.0.0-rc.1**, the newest successful frame request wins, including an intentional rewind. An older `atAsync` can still return its own frame. It cannot replace a newer completed `at` or `atAsync` frame, advance the input boundary or trigger an automatic save. Ignore outdated results in your renderer or abort the old request. Wait for pending reads to settle before calling `record`.
 
 The original signal is checked through publication, including after the last progress report and when reading an empty log. Aborting before publication rejects with the signal's reason. Reading an event log never selects the live frame.
 
