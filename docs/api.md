@@ -41,6 +41,8 @@ A frame read advances or rewinds the live sample. Logs, traces and forecasts lea
 
 Use `initial` for starting state, `rules` for named events, `plan` for a daily schedule and `signals` for values computed on each frame. Keep callbacks synchronous and deterministic. Change state only in `plan`, `start` and `end`.
 
+In TypeScript, prefer inference from `initial` and `signals`. Omitting either gives you an empty object for that part of the frame, even if an explicit type promises fields. For a shared definition, see [how to require both providers](cookbook.md#type-a-reusable-world-definition).
+
 | Rule option | Meaning |
 | --- | --- |
 | `at` | One daily offset or an inclusive pair of offsets inside the day. Omit for a rule triggered by code. |
@@ -60,6 +62,7 @@ Queue work with `after(type, delay, data?, duration?)`. A zero delay is valid in
 - `record(type, data?, time?)` appends an attempt, advances to its timestamp and returns the entry. Filters can reject the event. Use `deeds` to read the input log and `trace` to see decisions. [Record a typed choice](cookbook.md#record-a-choice-in-typescript).
 - `checkpoints: { key, revision, keep?, interval? }` enables world saves. Defaults are eight points and one world day between automatic saves. Use a stable key per piece. With `createWorld` supply `epoch`. With `openWorld` provide `epoch` or omit it for a personal start, optionally shifted earlier by `backstory` milliseconds.
 - `save()` captures the live point after a successful read or action. `inspectCheckpoint(point)` returns `{ ok: true }` or `{ ok: false, reason }`. Call `restore(point)` on a fresh matching world and check its boolean result before sampling. Use trusted data only.
+- A restored log still prevents input before the last deed. Restoring alone does not count as sampling. [Keep the furthest sample in your host](cookbook.md#keep-previews-read-only-after-reload) if the same input cutoff must apply after reload.
 - `migrate(point, { from, migrateState? })` adopts an earlier revision on a fresh checkpoint-enabled `createWorld`. Keep a backup and [migrate a copy](../README.md#upgrade-an-existing-save). The saved instant becomes the earliest readable time.
 - `openWorld` can manage the seed itself. Check `persistence` and `await world.flush()` before promising a saved visit. A handle in memory mode can lose progress on reload. [Recover a save](troubleshooting.md#storage-and-reload).
 - `openSeed(key, mode?)` gives `{ seed, mode, clear }`. The default mode is `'persistent'`. Choose `'session'` for tab storage. A fallback reports `'memory'`. `await handle.clear()` requests removal of that seed.

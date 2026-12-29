@@ -9,7 +9,7 @@ export const guides = ['docs/api.md', 'docs/cookbook.md', 'docs/troubleshooting.
 export async function checkGuideLinks(root) {
   const main = 'https://github.com/dills122/ordinary-hours/blob/main/'
   const prose = async path => (await readFile(path, 'utf8')).replace(/^```[^\n]*\n[^]*?^```\s*$/gm, '')
-  for (const file of ['README.md', ...guides]) {
+  for (const file of ['README.md', 'CHANGELOG.md', 'TESTING.md', 'dist/README.md', ...guides]) {
     const source = resolve(root, file)
     for (const [, href] of (await prose(source)).matchAll(/\]\(([^)\s]+)\)/g)) {
       const repo = href.startsWith(main)

@@ -32,6 +32,7 @@ If `next` throws, verify the type and sample a frame first, including after a re
 ## Input
 
 - **Cannot record in the past.** Keep track of the furthest time you've sampled successfully, even if you later rewind. Wait for pending reads, then record at or beyond both that time and the last recorded action. [Try a backdated choice and recover](cookbook.md#record-a-choice-in-typescript).
+- **An old preview accepts input after reload.** The recorded actions survive a restore. The furthest read belongs to the previous instance. [Sample the saved live time before reopening the preview](cookbook.md#keep-previews-read-only-after-reload).
 - **An action is logged but the scene is unchanged.** `deeds` includes rejected attempts. Check the trace for the action's time. Keep guaranteed input rules free of filters.
 - **A callback fails during replay.** Keep the callback synchronous. Read external data before building the world and record choices as JSON data. Leave rendering and network work outside the rules.
 

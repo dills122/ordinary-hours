@@ -66,7 +66,7 @@ export async function publicApi(root) {
 async function report(root) {
   const sections = Object.entries(await publicApi(root)).map(([label, value]) =>
     '## ' + label + '\n\n```\n' + value + '\n```\n')
-  return '# Ordinary Hours 1.x candidate API\n\n' + sections.join('\n')
+  return '# Ordinary Hours 1.x public API\n\n' + sections.join('\n')
 }
 
 export async function checkPublicApi(root) {
