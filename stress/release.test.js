@@ -47,6 +47,13 @@ test('the two offline builds expose the same scheduling helpers', async () => {
       } } })
     for (const name of ['May', 'Otto', 'May']) town.record('visit', name, 1)
     assert.equal(town.events(0, 2).length, 2)
+    function visitId(names) {
+      return api.createWorld({ seed: 'town', epoch: 0,
+        plan({ after }) { for (const name of names) after('visit', 1, name) },
+        rules: { visit: { occurrenceKey: ({ data }) => data } }
+      }).events(0, 2).find(e => e.data === 'May').id
+    }
+    assert.equal(visitId(['May']), visitId(['Otto', 'May']))
     assert.equal(api.seasonalTransition(99, { start: 98, end: 3, period: 100, fadeIn: 2 }), .5)
   }
 })

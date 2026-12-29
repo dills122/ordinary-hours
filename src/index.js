@@ -58,7 +58,7 @@ function prepare(rules, dayLength) {
     if (!Number.isFinite(rule.chance) || rule.chance < 0 || rule.chance > 1) {
       throw new RangeError(name + '.chance must be between 0 and 1')
     }
-    for (const key of ['when', 'data', 'start', 'end']) {
+    for (const key of ['when', 'data', 'start', 'end', 'occurrenceKey']) {
       rule[key] = callback(rule[key], name + '.' + key)
     }
     entries.set(name, rule)

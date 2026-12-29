@@ -4,7 +4,7 @@
 
 The engine fits pieces that can reconstruct their world from a clock, seed and deterministic rules. We verified two original examples and a more demanding port simulation. The design assumes small event queues and compact state. Measure each new piece at its furthest intended date, especially if its rules create thousands of events per day.
 
-The runtime has zero package dependencies. Development tests use fast-check, fake-indexeddb, Playwright, TypeScript and the published alpha.1 tarball pinned in the lockfile. The full suite runs locally. Browser tests intercept a local test origin and create disposable profiles.
+The runtime has zero package dependencies. Development tests use fast-check, fake-indexeddb, Playwright, TypeScript and pinned releases of the engine. The full suite runs locally. Browser tests intercept a local test origin and create disposable profiles.
 
 The [café integration](integrations/open-all-night/README.md) compares both timeline data and rendered frames against an independent checkout of the original piece.
 
@@ -53,6 +53,8 @@ FC_SEED=123 FC_PATH='0:2:1' node --test --test-name-pattern='model-based playbac
 The release planner tests cover a missing package before registration, a prerelease without a stable tag, a mismatched version or changelog entry, duplicate publications with matching and mismatched digests, and the stable release channel. To check the GitHub Actions files locally with actionlint installed, run `actionlint .github/workflows/*.yml`. Follow the [release instructions](https://github.com/dills122/living-timeline/blob/main/RELEASING.md) for an end-to-end rehearsal.
 
 ## What the comparisons mean
+
+Use the [upgrade guide](docs/compatibility.md) to compare your own seeds, sample times and saves. Run `node tools/compare-farwell.mjs` after `npm ci` for a working example. The generated suite also checks unkeyed checkpoint bytes against alpha.7 and verifies that independent keyed visits keep their seeded results after a schedule edit.
 
 - The schedule properties compare recurring offsets to a tick scan, overnight ownership to independent day arithmetic and wrapped seasonal fades to absolute intervals. Generated seeks and restarts use hand-written alpha.1 schedules as their reference. The browser suite also checks the after-hours example across New Year and a reload.
 

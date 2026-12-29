@@ -263,6 +263,33 @@ Use integer milliseconds for every time and duration. The module exports `SECOND
 - **Planning.** `plan(ctx)` runs once per day boundary. Use it to loop over a generated population or make several attempts in one day. `after(type, delay, data?, duration?)` schedules a candidate relative to the callback time. The optional fourth argument overrides the duration in milliseconds for this occurrence. Use zero for an instant event. Delay may be zero in `plan` and must be at least 1 ms in `start` or `end`. Earlier events may schedule across any number of days.
 - **Ordering.** At a shared timestamp, finishes run first, then the daily plan, then starts in scheduling order, then deeds in recording order. Daily rules are scheduled in object key order before calls from that day's planner. A start hook gets its own `event` separately from the previously active events. An end hook sees no events that have already finished at that instant.
 
+### Keep a visit stable across edits
+
+**Source checkout only.** The published alpha.7 runtime ignores `occurrenceKey`. In a new world, give simultaneous visits their own keys so adding a guest leaves the other guests' seeded draws alone.
+
+```js
+import { createWorld, HOUR, MINUTE } from './src/index.js'
+
+const cafe = createWorld({
+  seed: 'Farwell', epoch: 0,
+  plan({ after }) {
+    for (const who of ['Ada', 'Bea']) after('lunch', 12 * HOUR, { who })
+  },
+  rules: { lunch: {
+    occurrenceKey: ({ data }) => data.who,
+    duration: [12 * MINUTE, 50 * MINUTE]
+  } }
+})
+console.log(cafe.at(12 * HOUR).active.map(e => [e.data.who, e.end - e.start]))
+```
+
+Add Cal at the front of the list. Ada and Bea keep their IDs and durations (2,436,763 ms and 1,494,165 ms). Starts still run in order, so Cal can take the last seat if a predicate checks capacity.
+
+- `occurrenceKey({ type, time, data })` runs before cooldowns, chance and payload generation. It sees a detached copy of the scheduled data, or `undefined` if omitted. Return a nonempty string or safe integer. The key is visible in the ID. Numeric and string keys are distinct.
+- Keys must be unique per rule and timestamp, even for rejected attempts. A duplicate throws. Reuse a key at another time, or include a visit number for two appointments at the same instant. Recorded actions keep their own IDs.
+- Omit the callback for legacy behavior. Returning `undefined` uses the position among unkeyed attempts. A cooldown key controls eligibility separately.
+- Opting in changes the draws once. Bump the checkpoint revision when adding or changing the key logic. During [migration](#upgrade-an-existing-save), active events keep their IDs and pending attempts use the new rules when they start. [Compare versions](docs/compatibility.md) before switching a live piece.
+
 ## Optional schedule helpers
 
 The alpha.4 helpers work with the existing planner, rules and signals. The published alpha.3 kit predates them. TypeScript users can import `PlanContext`, `EventContext`, `SignalContext`, `RecurringOptions` and `SeasonalTransitionOptions` as types for standalone callbacks and configuration.
