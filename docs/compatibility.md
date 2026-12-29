@@ -2,7 +2,46 @@
 
 Use the [upgrade and rollback checklist](upgrading.md) to pin one distribution, refresh offline copies and keep the original saves safe.
 
-Before swapping the script in a painting, compare two fresh worlds using the same seed, epoch, day length, rules and checkpoint revision. Run the [Farwell fixture](../tools/compare-farwell.mjs) from a source checkout with Node 20.11+.
+Before swapping the script in a painting, compare two fresh worlds using the same seed, epoch, day length, rules and checkpoint revision.
+
+## Compare two packages in a separate project
+
+`ordinary-hours/testing` provides `compare` and TypeScript declarations for Node 20.11+. It ships separately from the browser entry and offline kit. Published alpha.8 and earlier packages lack this export.
+
+To try the current candidate, run `npm ci` in the engine checkout. In an empty directory next to that checkout, install a pinned reference under an alias and the candidate from its npm archive. These commands assume the checkout is named `ordinary-hours`.
+
+```sh
+npm init -y
+npm install --save-exact ordinary-hours-pinned@npm:ordinary-hours@0.3.0-alpha.7
+npm install --save-exact "./$(npm pack --silent ../ordinary-hours)"
+```
+
+Save this as `compare.mjs` and run `node compare.mjs`. Use the same imports in a TypeScript ES module with NodeNext resolution.
+
+```js
+import * as pinned from 'ordinary-hours-pinned'
+import * as candidate from 'ordinary-hours'
+import { compare } from 'ordinary-hours/testing'
+
+const report = compare(
+  { ...pinned, version: 'alpha.7' }, { ...candidate, version: 'candidate' },
+  {
+    world: {
+      seed: 'Sidewalk', epoch: 0, checkpoints: { key: 'street', revision: '1' },
+      initial: { guests: ['Ada', 'Bea'] }
+    },
+    times: [0, 400, 0],
+    visible: ({ frame }) => frame.state.guests
+  }
+)
+console.log(report)
+```
+
+Expect three visible samples, three more after restore and `logs` under `empty`. To simulate a missing guest, add `visible: () => ['Ada']` to the candidate object. The script fails at `visible time 0[1]` even though neither engine started an event. Replace the sample with your own host projection and check the [report](#read-the-report) before upgrading.
+
+## Run the checkout examples
+
+Run the [Farwell fixture](../tools/compare-farwell.mjs) from a source checkout with Node 20.11+.
 
 ```sh
 npm ci
