@@ -19,7 +19,7 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
   const counts = new Map()
   const daily = [...rules].filter(([, rule]) => rule.at !== undefined)
   let nextDay = resume?.nextDay ?? (plan || daily.length ? epoch : Infinity)
-  let lastTime
+  let lastTime, occurrenceIds
 
   function enqueue(item) {
     if (!Number.isSafeInteger(item.time)) throw new RangeError('Scheduled time out of range')
@@ -129,16 +129,36 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
     return true
   }
 
+  function scheduledId(rule, type, time, data) {
+    if (time !== lastTime) {
+      counts.clear()
+      occurrenceIds?.clear()
+      lastTime = time
+    }
+    // Reserve an identity even for a rejected attempt. Keep only the current ties.
+    if (rule.occurrenceKey) {
+      const key = rule.occurrenceKey({ type, time, data: structuredClone(data) })
+      if (key !== undefined) {
+        if (!validKey(key)) {
+          throw new TypeError(type + '.occurrenceKey must return a nonempty string, safe integer or undefined')
+        }
+        const id = 'key/' + JSON.stringify([time, type, key])
+        occurrenceIds ??= new Set()
+        if (occurrenceIds.has(id)) {
+          throw new Error('Duplicate occurrenceKey ' + JSON.stringify(key) + ' for ' + type + ' at ' + time)
+        }
+        occurrenceIds.add(id)
+        return id
+      }
+    }
+    const index = counts.get(type) ?? 0
+    counts.set(type, index + 1)
+    return time + '/' + index + '/' + type
+  }
+
   function start({ time, type, data, duration: override, id: deedId }) {
     const rule = rules.get(type)
-    if (time !== lastTime) counts.clear()
-    lastTime = time
-    let id = deedId
-    if (id === undefined) {
-      const index = counts.get(type) ?? 0
-      counts.set(type, index + 1)
-      id = time + '/' + index + '/' + type
-    }
+    const id = deedId ?? scheduledId(rule, type, time, data)
     const cooldown = rule.cooldown
     const previous = lastStart.get(type)
     const keyed = typeof cooldown === 'object'

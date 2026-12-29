@@ -43,6 +43,34 @@ async function visit(page, key = 'garden', mode = 'persistent') {
   }, { key, mode, instant })
 }
 
+test('keyed visits keep active and pending IDs across an IndexedDB reload', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const page = await tab(await route(await browser.newContext()))
+  async function play(resume) {
+    return page.evaluate(async resume => {
+      const { openWorld } = await import('/src/index.js')
+      const w = await openWorld({
+        seed: 'Farwell', epoch: 0, checkpoints: { key: 'lunch', revision: '1' },
+        // After reload only a restored world can finish within one step.
+        maxSteps: resume ? 1 : 3,
+        plan({ after }) { after('visit', 0, 'Ada'); after('visit', 1, 'Bea') },
+        rules: { visit: { duration: [5, 10], occurrenceKey: ({ data }) => data } }
+      })
+      if (resume) return w.at(1)
+      const [ada] = w.at(0).active
+      const bea = w.next('visit', { within: 1 })
+      if (!await w.flush()) throw new Error('Expected IndexedDB')
+      return [ada.id, bea.id]
+    }, resume)
+  }
+  const expected = await play(false)
+  await page.reload()
+  const frame = await play(true)
+  assert.deepEqual(frame.active.map(e => e.data), ['Ada', 'Bea'])
+  assert.deepEqual(frame.active.map(e => e.id), expected)
+})
+
 test('resident cooldowns and narrow reads survive an IndexedDB reload', async t => {
   const browser = await engine.launch(launchOptions)
   t.after(() => browser.close())
