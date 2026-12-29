@@ -40,11 +40,17 @@ export function releasePlan(archive, tag, changelog, registry, eventName) {
   return { filename, channel, publish: !existing, notes: '## ' + section.trim() + '\n' }
 }
 
+export function checkRepository(manifest) {
+  const project = 'https://github.com/dills122/ordinary-hours'
+  assert.equal(manifest.repository.url, 'git+' + project + '.git', 'Unexpected npm source repository')
+  assert.equal(manifest.homepage, project, 'Unexpected npm homepage')
+}
+
 async function prepare() {
   const [file, tag, directory] = process.argv.slice(2)
   const [archive] = JSON.parse(readFileSync(file, 'utf8'))
   const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
-  assert.equal(manifest.repository.url, 'git+https://github.com/dills122/living-timeline.git')
+  checkRepository(manifest)
   assert.equal(archive.version, manifest.version)
   const response = await fetch('https://registry.npmjs.org/ordinary-hours', {
     signal: AbortSignal.timeout(15000),
