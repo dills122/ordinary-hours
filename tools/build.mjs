@@ -1,5 +1,5 @@
 import { build } from 'esbuild'
-import { copyFile, mkdir, readFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 await mkdir('dist', { recursive: true })
@@ -14,6 +14,11 @@ await copyFile('src/index.d.ts', 'dist/ordinary-hours.d.ts')
 // Each alias also works as a standalone file in an existing jam entry.
 for (const ext of ['.js', '.global.js', '.d.ts']) {
   await copyFile('dist/ordinary-hours' + ext, 'dist/living-timeline' + ext)
+}
+// Keep classic-script globals opt-in and reuse the matching module's types.
+for (const [name, global] of [['ordinary-hours', 'OrdinaryHours'], ['living-timeline', 'LivingTimeline']]) {
+  await writeFile('dist/' + name + '.global.d.ts',
+    `declare var ${global}: typeof import('./${name}.js')\n`)
 }
 await copyFile('LICENSE', 'dist/LICENSE')
 await copyFile('jam/index.html', 'dist/index.html')

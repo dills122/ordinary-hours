@@ -70,8 +70,8 @@ export interface Deed<D = unknown> {
 export interface PendingStart<D = unknown> {
   type: string
   time: number
-  data?: D
-  duration?: number
+  data?: D | null | undefined
+  duration?: number | undefined
 }
 
 interface Moment<S, D> {
@@ -82,7 +82,7 @@ interface Moment<S, D> {
   active: ActiveEvent<D>[]
 }
 
-interface Choices {
+export interface Choices {
   random(key: string): number
   pick<T>(key: string, items: readonly T[]): T
 }
@@ -91,7 +91,7 @@ interface Clock {
   drift(key: string, period: number): number
 }
 interface Schedule<D> {
-  after(type: string, delay: number, data?: D, duration?: number): void
+  after(type: string, delay: number, data?: D | null, duration?: number): void
 }
 
 type Context<S, D> = Moment<S, D> & Clock & Choices
@@ -119,6 +119,16 @@ export type SelectionContext<S, D = unknown> = Context<Readonly<S>, D> & {
   read<K extends keyof S & (string | number), P extends (string | number)[]>(key: K, ...path: P): Field<S[K], P> | undefined
 }
 
+/** An accepted attempt, after payload selection and before its start hook. */
+export type DurationContext<S, D = unknown> = SelectionContext<S, D> & { data: D | null }
+
+export interface NextOptions<D = unknown> {
+  /** Inclusive forecast horizon in milliseconds after the last sample. */
+  within: number
+  /** Synchronous test on a detached, accepted event of the requested type. */
+  where?: (event: WorldEvent<D>) => boolean
+}
+
 export interface KeyedCooldown<D = unknown> {
   /** Positive integer milliseconds between accepted starts with the same key. */
   every: number
@@ -129,12 +139,14 @@ export interface KeyedCooldown<D = unknown> {
 export interface Rule<S, D = unknown> {
   /** Offset from the beginning of each day. Omit to trigger through after() or record(). */
   at?: Timing
-  duration?: Timing
+  /** Milliseconds, an inclusive range, or a synchronous choice at the accepted start.
+   * An explicit scheduling override (including zero) takes precedence. */
+  duration?: Timing | ((ctx: DurationContext<S, D>) => number)
   chance?: number
   /** Stable key per rule and timestamp, before chance and data generation.
    * Return a nonempty string or safe integer, or undefined for positional IDs.
    * Recorded actions and handoffs have independent IDs and skip this callback. */
-  occurrenceKey?(ctx: { type: string, time: number, data: D | undefined }): string | number | undefined
+  occurrenceKey?(ctx: { type: string, time: number, data: D | null | undefined }): string | number | undefined
   cooldown?: number | KeyedCooldown<D>
   data?(ctx: SelectionContext<S, D>): D
   when?(ctx: SelectionContext<S, D> & { data: D | null }): boolean
@@ -207,7 +219,7 @@ export interface Timeline<S, Signals, D = unknown> extends World<S, Signals, D> 
   /** Inspect a private replay. Up to limit decisions in [from, to), default 100. */
   trace(from: number, to: number, options?: { limit?: number }): TimelineTrace<D>
   /** First accepted start in (last sampled time, last sampled time + within], or null. */
-  next(type: string, options: { within: number }): WorldEvent<D> | null
+  next(type: string, options: NextOptions<D>): WorldEvent<D> | null
   save(): Checkpoint
   /** Validate without installing a checkpoint or changing the cursor. */
   inspectCheckpoint(checkpoint: unknown): CheckpointStatus
