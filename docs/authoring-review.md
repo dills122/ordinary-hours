@@ -14,7 +14,21 @@ This review used a clean npm archive install, a strict TypeScript consumer and s
 | Return tomorrow | `openWorld` requires a browser window. It can manage the visitor seed itself. `openSeed` suffices when replay is cheap. `createHistory` stores an author's own daily model. | Show the environment and persistence choice up front. Teach authors to check `persistence` and the result of `flush()` before promising a saved visit. |
 | Add player input | A typed event payload rejects an invalid pier at compile time. Unspecified payloads start as `unknown`. Rule names are strings. A rewind does not erase the latest time already observed for input. | Give a small typed input recipe, including nullable data, and a failed input followed by recovery. Keep runtime diagnostics for unknown rule names. |
 
-**Next usability check.** For [#42](https://github.com/dills122/ordinary-hours/issues/42), ask a new author to run the starter, change the crossing, diagnose a rejected departure, preserve a visitor and record a choice. Record which example they reach for, where they stall and whether they can explain the next reload. Test the offline and npm paths separately.
+## Walkthrough for a new author
+
+To check the [starter](../README.md#first-painting) and [cookbook](cookbook.md), we installed the pinned alpha.9 package from a local archive in a clean directory. We ran the examples as Node modules and with the classic script, compiling the typed recipe first. We also ran the two browser examples from the candidate README in Chromium, Firefox and WebKit. These probes test the instructions. We have no observations from a first-time user yet.
+
+A separate walkthrough used just the candidate package and its docs to build a race, record a flag choice and compare the next day's restored frame with uninterrupted playback. The first seed example switched to source-relative imports that didn't resolve from an npm project. It now [keeps the ferry and package import](../README.md#remember-just-the-seed). The browser checks verify the seed and hull across a reload, then use the checkpoint example to count a second departure one day later.
+
+| Task | Observed result | Where the guide helps |
+| --- | --- | --- |
+| Install and draw | The same ferry appeared halfway across on both paths. | An npm import cannot be pasted directly into a classic script. The starter now puts the package pin, offline instructions and import change together before the longer version notes. |
+| Change a schedule | Moving departure from 11 to noon changed the output from `0.5 0 0` to `0 1 1`. | [Compare the bounds](cookbook.md#schedule-a-crossing). The boat is now at progress zero, the log includes its start and it's still active at 1. |
+| Reload | A fresh game recovered one bell ring and one deed. The browser script returned the same seed and one departure after reopening. | [Choose what to remember](api.md#choose-what-to-remember). Saving only the seed would lose the action. |
+| Record a choice | The backdated choice threw. A live choice of west produced one deed. Changing the pier to north failed strict compilation. | [Type the payload](cookbook.md#record-a-choice-in-typescript) and keep a live timestamp separate from the preview. |
+| Explain a skip | The closed gate produced `when`. The following day produced `accepted` after the gate opened. | A missing start alone gives no cause. [Read a trace](troubleshooting.md#missing-events) to see the first failed check. |
+
+**Follow-up with first-time authors.** Give each person the tasks above without the solution links. Observe whether they can find a starting point, predict a reload and explain a missed event. Record the first confusing step separately for npm and the offline kit.
 
 ## What belongs in a helper?
 

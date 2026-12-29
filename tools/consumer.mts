@@ -11,6 +11,11 @@ if (instant !== 1_440_000) throw new Error('Fixed-rate clock')
 
 type State = { count: number }
 type Data = { shift: number }
+// A value typed as any can pass an assignment in either direction. Check the
+// actual inferred types of author callbacks as well as their runtime results.
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends
+  (<T>() => T extends B ? 1 : 2) ? true : false
+type Expect<T extends true> = T
 const times: RecurringOptions = { every: 3 * HOUR, from: 22 * HOUR, until: DAY + 5 * HOUR }
 const winter: SeasonalTransitionOptions = { start: 337 * DAY, end: 7 * DAY, period: 365 * DAY, fadeIn: DAY }
 function plan({ day, after }: PlanContext<State, Data>) {
@@ -97,11 +102,19 @@ const cafe = createWorld({
       at: 1,
       data({ pick }): Guest { return { who: pick('guest', ['Ada', 'Bea']) } },
       duration({ read, data }) {
-        const count = read('queue') ?? 0
-        return count + (data?.who === 'Bea' ? 2 : 1)
+        const count = read('queue')
+        type Payload = Expect<Equal<typeof data, Guest | null>>
+        type Queue = Expect<Equal<typeof count, number | undefined>>
+        return (count ?? 0) + (data?.who === 'Bea' ? 2 : 1)
       },
-      start({ state }) { state.queue++ },
-      end({ after, event }) { after('leave', 1, event.data) }
+      start({ state }) {
+        type Queue = Expect<Equal<typeof state.queue, number>>
+        state.queue++
+      },
+      end({ after, event }) {
+        type Payload = Expect<Equal<typeof event.data, Guest | null>>
+        after('leave', 1, event.data)
+      }
     },
     leave: {}
   },
@@ -110,6 +123,9 @@ const cafe = createWorld({
 const waiting: boolean = cafe.at(0).signals.waiting
 const seat = cafe.next('seat', { within: 1, where: e => e.data?.who === 'Bea' })
 const who: string | undefined = seat?.data?.who
+type Forecast = Expect<Equal<typeof seat, WorldEvent<Guest> | null>>
+type Recorded = Expect<Equal<ReturnType<typeof cafe.record>['data'], Guest | null>>
+type InferredSignals = Expect<Equal<ReturnType<typeof cafe.at>['signals'], { waiting: boolean }>>
 if (!waiting || (seat && who !== 'Bea')) throw new Error('Filtered forecast')
 const history = createHistory({ key: 'plates', seed: 'cafe', revision: '1',
   initial: () => ({ count: 0 }), step: (state, day) => ({ served: ++state.count, day }) })

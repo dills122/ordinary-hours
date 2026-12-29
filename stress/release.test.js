@@ -1,6 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { guideExamples } from '../tools/author-guide.mjs'
 import { chromium } from 'playwright'
 import { createWorld as bundled } from '../dist/living-timeline.js'
 import { createWorld } from '../src/index.js'
@@ -112,6 +116,32 @@ test('bundled ES module replays the same events and data as source', () => {
   const a = createWorld(config), b = bundled(config)
   assert.deepEqual(a.events(0, 5000), b.events(0, 5000))
   assert.deepEqual(a.at(1011), b.at(1011))
+})
+
+test('the starter and every JavaScript recipe run as world.js in an offline kit', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'ordinary-hours-guide-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  for (const file of ['index.html', 'ordinary-hours.global.js']) {
+    await copyFile(join('dist', file), join(dir, file))
+  }
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  await page.context().setOffline(true)
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  for (const { name, source, lang, expected } of await guideExamples('.')) {
+    if (lang !== 'js') continue
+    const classic = source.replace(/^import (\{[^}]+\}) from 'ordinary-hours'/, 'const $1 = OrdinaryHours')
+    await writeFile(join(dir, 'world.js'), classic)
+    const [printed] = await Promise.all([
+      page.waitForEvent('console', { predicate: msg => msg.type() === 'log', timeout: 5000 }),
+      page.goto(pathToFileURL(join(dir, 'index.html')).href)
+    ])
+    assert.deepEqual(errors, [], name)
+    assert.equal(printed.text(), expected, name)
+    if (name === 'ferry') assert.equal(await page.locator('#data').textContent(), expected)
+  }
 })
 
 test('the global script and starter run from a file without a network connection', async t => {

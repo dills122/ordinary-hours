@@ -4,13 +4,7 @@
 
 Pass a seed, a starting time and a few rules. Jump to any later instant, rewind or reload and get the same picture. The engine has no runtime dependencies. It runs in modern browsers and Node 20.11+.
 
-| What are you making? | Start here | Earliest compatible runtime |
-| --- | --- | --- |
-| A first painting | [Draw one seeded frame](#first-painting) with `createWorld` and `at`. | alpha.1 |
-| A world visitors return to | [Choose what to remember](#choose-how-a-visitor-returns) and [try a reload](#try-a-reload). | alpha.1 for seeds, alpha.2 for checkpoints, alpha.3 for host history |
-| An interactive town | [Share a rule across residents](#share-a-rule-across-a-town), record a choice and forecast the next visit. | alpha.7 |
-
-The examples use the Ordinary Hours name from alpha.4 onward. [Earlier kits](#existing-jam-release--living-timeline) use `LivingTimeline`.
+[First painting](#first-painting) · [API reference](docs/api.md) · [JavaScript and TypeScript cookbook](docs/cookbook.md) · [Troubleshooting](docs/troubleshooting.md)
 
 ## Install Ordinary Hours
 
@@ -21,16 +15,7 @@ npm install --save-exact ordinary-hours@0.3.0-alpha.9
 npm ls ordinary-hours --depth=0
 ```
 
-**For offline use**, download the [alpha.9 jam kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.9/ordinary-hours-jam-kit-v0.3.0-alpha.9.zip). Unzip it, open `index.html` and edit `world.js`. The [alpha.8 kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.8/ordinary-hours-jam-kit-v0.3.0-alpha.8.zip) and [earlier kits](https://github.com/dills122/ordinary-hours/releases) remain available.
-
-**To try the newest prerelease**, use `next` in a scratch project. A plain `npm install ordinary-hours` in a new project follows `latest`. At the alpha.9 release, `latest` still points to alpha.4. Prereleases advance `next`. Check the live tags before choosing a version.
-
-```sh
-npm view ordinary-hours dist-tags --json
-npm install ordinary-hours@next
-```
-
-**TypeScript** declarations ship with the package. Import from `ordinary-hours` in an ES module. See the [typed café example](#choose-a-stay-and-forecast-one-residents-visit) for state, signals, payloads and browser builds.
+**For offline use**, download the [alpha.9 jam kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.9/ordinary-hours-jam-kit-v0.3.0-alpha.9.zip). Unzip it, open `index.html` and edit `world.js`.
 
 ### First painting
 
@@ -57,6 +42,18 @@ if (panel) panel.textContent = scene
 
 Reload at the same noon to get the same hull and position. Try `13 * HOUR` and the crossing has finished. In a canvas renderer, fill the sky from `signals.daylight`, set the hull color from `state.hull` and draw the boat at `boat.progress * canvas.width` while it's active.
 
+### Where to go next
+
+| What are you making? | Start here | Earliest compatible runtime |
+| --- | --- | --- |
+| A first painting | [Draw one seeded frame](#first-painting) with `createWorld` and `at`. | alpha.1 |
+| A world visitors return to | [Choose what to remember](#choose-how-a-visitor-returns) and [try a reload](#try-a-reload). | alpha.1 for seeds, alpha.2 for checkpoints, alpha.3 for host history |
+| An interactive town | [Share a rule across residents](#share-a-rule-across-a-town), record a choice and forecast the next visit. | alpha.7 |
+
+The examples use the Ordinary Hours name from alpha.4 onward. [Earlier kits](#existing-jam-release--living-timeline) use `LivingTimeline`.
+
+**TypeScript** declarations ship with the package. [Record a typed choice](docs/cookbook.md#record-a-choice-in-typescript) or try the [typed café](#choose-a-stay-and-forecast-one-residents-visit) for state, signals, payloads and browser builds.
+
 ### Which call answers my question?
 
 Use **integer milliseconds** for world time. Here `epoch: 0` makes noon `12 * HOUR`. With a calendar epoch, ask for `harbour.epoch + 12 * HOUR` instead. Calling `at()` without a time reads the clock, which defaults to `Date.now()`.
@@ -71,6 +68,17 @@ Use **integer milliseconds** for world time. Here `epoch: 0` makes noon `12 * HO
 For your own daily simulation, [`createHistory`](#keep-a-bounded-history-for-a-host-simulation) has a different unit. `history.at(2)` reads **day 2**. `harbour.at(2)` reads **2 milliseconds** after time zero.
 
 For a browser without a build step, copy `dist/ordinary-hours.global.js` and use `OrdinaryHours`. The browser module is `dist/ordinary-hours.js`. See [schedule helpers](#optional-schedule-helpers) for overnight shifts and [changes](CHANGELOG.md) for compatibility.
+
+### Check your version
+
+**To try the newest prerelease**, use `next` in a scratch project. A plain `npm install ordinary-hours` in a new project follows `latest`. At the alpha.9 release, `latest` still points to alpha.4. Prereleases advance `next`. Check the live tags before choosing a version.
+
+```sh
+npm view ordinary-hours dist-tags --json
+npm install ordinary-hours@next
+```
+
+The [alpha.8 kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.8/ordinary-hours-jam-kit-v0.3.0-alpha.8.zip) and [earlier kits](https://github.com/dills122/ordinary-hours/releases) remain available.
 
 ## Existing jam release · Living Timeline
 
@@ -100,15 +108,17 @@ node examples/inspect.js garden Flint 2026-01-04T22:00:00Z --trace 48
 npm test
 ```
 
-For the full suite, run `npm ci` and `npx playwright install chromium` before `npm run check`. See [testing](TESTING.md). For an existing painting, follow the [upgrade and rollback checklist](docs/upgrading.md) and [compare versions](docs/compatibility.md) before switching.
+For the full suite, run `npm ci` and `npx playwright install chromium` before `npm run check`. See [testing](TESTING.md). For an existing painting, follow the [upgrade and rollback checklist](https://github.com/dills122/ordinary-hours/blob/main/docs/upgrading.md) and [compare versions](https://github.com/dills122/ordinary-hours/blob/main/docs/compatibility.md) before switching.
 
-For the road to 1.0, see the [proposed compatibility policy](docs/compatibility-policy.md) and [authoring review](docs/authoring-review.md).
+For the road to 1.0, see the [proposed compatibility policy](https://github.com/dills122/ordinary-hours/blob/main/docs/compatibility-policy.md) and [authoring review](https://github.com/dills122/ordinary-hours/blob/main/docs/authoring-review.md).
 
-Starting with alpha.9, the npm package includes a [typed comparison helper for Node](docs/compatibility.md#compare-two-packages-in-a-separate-project). Import `compare` from `ordinary-hours/testing` to check the objects your painting draws, including after a save and reload.
+Starting with alpha.9, the npm package includes a [typed comparison helper for Node](https://github.com/dills122/ordinary-hours/blob/main/docs/compatibility.md#compare-two-packages-in-a-separate-project). Import `compare` from `ordinary-hours/testing` to check the objects your painting draws, including after a save and reload.
 
 Copy `src/` into a project and import `src/index.js` as an ES module. It uses standard JavaScript and `structuredClone`. TypeScript declarations are included. The demo command uses Node APIs.
 
 ## Choose how a visitor returns
+
+[Choose an API](docs/api.md#choose-what-to-remember) or [reload a game from a manual save](docs/cookbook.md#reload-a-game-from-a-manual-save).
 
 In a browser, use `openSeed` to remember just a seed when replay from a known epoch is cheap. For a personal starting date or a costly catch-up, [resume with checkpoints](#resume-a-long-running-painting) using `openWorld`. It can remember a seed for you. Both helpers require a browser window.
 
@@ -121,15 +131,20 @@ In Node or a browser, use `createWorld` with an explicit `epoch` and optional [m
 | Same world on reload in this tab | Use `await openSeed('jam/garden/v1', 'session')`. |
 | Same world on later visits in this browser | Use `await openSeed('jam/garden/v1')`. Persistent storage is the default **for this helper**. |
 
-The browser helper returns a handle. Pass its seed to any world. For example, the garden factory in [examples/worlds.js](examples/worlds.js) accepts either a string or no argument.
+### Remember just the seed
+
+In a browser project with an npm bundler, pass the handle's seed to the ferry. Reload on the same origin. If the mode is `persistent`, the seed and hull color will match the first visit.
 
 ```js
-import { openSeed } from './src/index.js'
-import { garden } from './examples/worlds.js'
+import { createWorld, openSeed, HOUR } from 'ordinary-hours'
 
-const visit = await openSeed('jam/garden/v1')
-const world = garden(visit.seed)
-console.log(visit.mode, world.at())
+const visit = await openSeed('jam/ferry-color/v1')
+const harbour = createWorld({
+  seed: visit.seed, epoch: 0,
+  initial: ({ pick }) => ({ hull: pick('paint', ['blue', 'green', 'red']) }),
+  rules: { ferry: { at: 11 * HOUR, duration: 2 * HOUR } }
+})
+console.log(visit.mode, harbour.seed, harbour.at(12 * HOUR).state.hull)
 ```
 
 Open the handle once when mounting a painting. To start over, call `await visit.clear()`, then open a new handle and construct a new world. Clearing removes only the matching seed. It returns false if the stored seed has already changed or disappeared. A storage error while clearing rejects the promise. Already open worlds continue using their original seeds.
@@ -169,7 +184,7 @@ Keep the origin and key stable. Change the revision when the rules change. For p
 This one has a daily chance of wind. Wind leaves a mark on the landscape. Some time after it dies down, loose seeds settle.
 
 ```js
-import { createWorld, HOUR, MINUTE, DAY } from './src/index.js'
+import { createWorld, HOUR, MINUTE, DAY } from 'ordinary-hours'
 
 const world = createWorld({
   seed: 'North ridge',
@@ -214,6 +229,8 @@ Create the world once. Read `world.at()` whenever you draw. The caller owns the 
 A snapshot is detached from the live state. Keep state, payloads and signals JSON-compatible if you plan to send them over the wire. `world.events(from, to)` returns events **starting** in the half-open interval [from, to). It includes instantaneous events and omits progress. Use `at(from).active` to see what was already underway.
 
 ### Find out why a visit is missing
+
+[Run a rejected departure](docs/cookbook.md#diagnose-a-skipped-departure) or [look up a trace outcome](docs/troubleshooting.md#missing-events).
 
 **Alpha.8.** In a source checkout, add `--trace 48` to the inspector command above for the next 48 hours. In the Flint garden, a bloom and moths are already visible. The next two rain attempts are still on cooldown. The report separates ongoing events and their progress, starts at the chosen instant, upcoming starts and rejected attempts. Without the flag the command prints the original snapshot.
 
@@ -451,7 +468,7 @@ Use integer milliseconds for every time and duration. The module exports `SECOND
 
 ### Hand one activity to the next
 
-For a fixed routine, [give each resident an evening plan](docs/itinerary.md). Ada and Bea walk, stop and have supper across midnight. An early departure leaves their supper reservation in place. With alpha.7, a positive-duration walk can also queue lunch from its `start` hook with `after('lunch', event.end - event.start, event.data)`. That uses the original planned finish.
+For a fixed routine, [give each resident an evening plan](https://github.com/dills122/ordinary-hours/blob/main/docs/itinerary.md). Ada and Bea walk, stop and have supper across midnight. An early departure leaves their supper reservation in place. With alpha.7, a positive-duration walk can also queue lunch from its `start` hook with `after('lunch', event.end - event.start, event.data)`. That uses the original planned finish.
 
 **Requires alpha.8 or newer.** When the next activity depends on the actual finish, call `handoff(type, data?, duration?)` in the `end` hook. Here Nico reaches the kitchen early. At exactly 3 ms he is already eating, with progress zero.
 
@@ -507,11 +524,11 @@ Add Cal at the front of the list. Ada and Bea keep their IDs and durations (2,43
 - `occurrenceKey({ type, time, data })` runs before cooldowns, chance and payload generation. It sees a detached copy of the scheduled data, or `undefined` if omitted. Return a nonempty string or safe integer. The key is visible in the ID. Numeric and string keys are distinct.
 - Keys must be unique per rule and timestamp, even for rejected attempts. A duplicate throws. Reuse a key at another time, or include a visit number for two appointments at the same instant. Recorded actions and handoffs keep their own IDs.
 - Omit the callback for legacy behavior. Returning `undefined` uses the position among unkeyed attempts. A cooldown key controls eligibility separately.
-- Opting in changes the draws once. Bump the checkpoint revision when adding or changing the key logic. During [migration](#upgrade-an-existing-save), active events keep their IDs and pending attempts use the new rules when they start. [Compare versions](docs/compatibility.md) before switching a live piece.
+- Opting in changes the draws once. Bump the checkpoint revision when adding or changing the key logic. During [migration](#upgrade-an-existing-save), active events keep their IDs and pending attempts use the new rules when they start. [Compare versions](https://github.com/dills122/ordinary-hours/blob/main/docs/compatibility.md) before switching a live piece.
 
 ## Optional schedule helpers
 
-For overlapping views or days that follow a local clock, try the [rolling visits and Detroit dates recipes](docs/calendar.md). They show how to include earlier starts, evict independent plans and handle missing or repeated hours while preserving the engine's fixed clock.
+For overlapping views or days that follow a local clock, try the [rolling visits and Detroit dates recipes](https://github.com/dills122/ordinary-hours/blob/main/docs/calendar.md). They show how to include earlier starts, evict independent plans and handle missing or repeated hours while preserving the engine's fixed clock.
 
 The alpha.4 helpers work with the existing planner, rules and signals. The published alpha.3 kit predates them. TypeScript users can import `PlanContext`, `EventContext`, `SignalContext`, `RecurringOptions` and `SeasonalTransitionOptions` as types for standalone callbacks and configuration.
 
@@ -563,7 +580,7 @@ For a **new personal painting**, `openWorld` can remember the visitor's seed, st
 Starting with alpha.9, the first successful `openWorld` sets that start time. If opening fails, correct the configuration and retry with the same key. A generated seed may already be stored. Two tabs opening together share the first saved start time. Upgrading preserves all previously stored start times.
 
 ```js
-import { openWorld, DAY } from './src/index.js'
+import { openWorld, DAY } from 'ordinary-hours'
 
 const world = await openWorld({
   checkpoints: { key: 'jam/harbor', revision: '1', keep: 8, interval: DAY },
@@ -581,7 +598,7 @@ For an **existing timeline**, pass its exact `epoch` instead of `backstory`. Pas
 
 The browser saves after the first successful sample and then at most once per `interval` of forward simulated time (default one world day). `keep` defaults to eight recent checkpoints per identity. Concurrent tabs merge by simulation time. `await world.flush()` requests a save at the current sample, waits for queued writes and reports whether IndexedDB is available. If storage fails, `world.persistence` changes to `'memory'` and the painting can continue. A fresh page may need to replay. `createWorld` reports `'off'` and never writes to storage.
 
-If a write fails, keep the current world open while you [recover the visit or resolve a competing tab](docs/storage-recovery.md). Each checkpoint includes the full input journal since the last migration. A small `keep` value alone cannot cap the size of a save. See [five-year replay and storage measurements](docs/long-running-worlds.md).
+If a write fails, keep the current world open while you [recover the visit or resolve a competing tab](https://github.com/dills122/ordinary-hours/blob/main/docs/storage-recovery.md). Each checkpoint includes the full input journal since the last migration. A small `keep` value alone cannot cap the size of a save. See [five-year replay and storage measurements](https://github.com/dills122/ordinary-hours/blob/main/docs/long-running-worlds.md).
 
 ### Load a fixed history in batches
 
@@ -611,7 +628,7 @@ The original signal is checked through publication, including after the last pro
 Use `createWorld` with `checkpoints` for manual saves, including in Node. Generate a checkpoint once for the same shared seed, world definition and date. Bundle the resulting JSON with the piece if the first visit should skip that history.
 
 ```js
-import { createWorld, DAY } from './src/index.js'
+import { createWorld, DAY } from 'ordinary-hours'
 
 const definition = {
   seed: 'North', epoch: 0, checkpoints: { key: 'harbor', revision: '1' },
@@ -626,7 +643,7 @@ console.log(visitor.at(501 * DAY).state.arrivals) // 502
 ```
 
 - `save()` requires a successful sample, action or migration. `restore(point)` adds a compatible point to the cache and returns a boolean. A failed `restore()` leaves the world untouched. Use checkpoints from a trusted source. The checksum detects accidental changes.
-- Identity includes the format, engine version, key, revision, seed, epoch, day length, initial state and rule structure. **Bump `revision` when changing callbacks, inputs or rules.** Function bodies cannot be compared automatically.
+- Identity includes the checkpoint format and its version, key, revision, seed, epoch, day length, initial state and rule structure. **Bump `revision` when changing callbacks, inputs or rules.** Function bodies cannot be compared automatically.
 - Keep state and pending event payloads as JSON trees of plain objects, dense arrays, strings, booleans, null and finite numbers. Avoid shared references, cycles, negative zero, undefined values, dates, maps and sets. Unsupported data can make a save throw. The engine encodes its own queue, active events and cooldowns. It recomputes signals on read.
 - A sample can resume at the requested time. After a migration the earliest available cursor is the migration boundary. A log needs a point **strictly before** its start to include events exactly on the boundary. Reads choose the newest eligible cursor or checkpoint, falling back to the epoch. History reads leave the live cursor alone.
 - Keep all lasting effects in engine state. Checkpoints skip past callbacks. A host that builds a separate story archive, like the café adapter, needs its own matching restore strategy before enabling them.
@@ -636,7 +653,7 @@ console.log(visitor.at(501 * DAY).state.arrivals) // 502
 If the piece already has a daily story generator, use `createHistory` to retain recent records and resume the model that produced them. Keep using `createWorld` for timed events. A history checkpoint covers the daily model and its recent records only.
 
 ```js
-import { createHistory } from './src/index.js'
+import { createHistory } from 'ordinary-hours'
 
 const harbor = createHistory({
   key: 'jam/harbor', seed: 'North', revision: '1', start: 0, keep: 32,
