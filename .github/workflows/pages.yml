@@ -1,0 +1,67 @@
+name: Little Harbour · GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths: &playground
+      - '.github/workflows/pages.yml'
+      - 'examples/harbour/**'
+      - 'src/**'
+      - 'test/harbour.test.js'
+      - 'stress/harbour.test.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'LICENSE'
+  pull_request:
+    branches: [main]
+    paths: *playground
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Build Little Harbour and test the portable page
+        run: npm run test:harbour
+      - name: Stage the tested page and its README preview
+        run: |
+          mkdir "$RUNNER_TEMP/playground"
+          cp dist/little-harbour.html "$RUNNER_TEMP/playground/index.html"
+          cp examples/harbour/sunset.png "$RUNNER_TEMP/playground/"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: ${{ runner.temp }}/playground
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the official playground
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

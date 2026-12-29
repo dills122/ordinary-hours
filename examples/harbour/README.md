@@ -1,6 +1,6 @@
-# Little Harbour
+# [Little Harbour](https://dills122.github.io/ordinary-hours/)
 
-One day, one ferry and a fog bank. Click a striped sailing in the timeline to see why it never left. Switch **Fog** to **Clear** at that same moment and press Play.
+**[Open the official Ordinary Hours playground](https://dills122.github.io/ordinary-hours/)** in a browser. Click a striped sailing in the timeline to see why it never left. Switch **Fog** to **Clear** at that same moment and press Play.
 
 ![A ferry midway across Little Harbour at sunset, with the day's event tracks and rule controls](preview.png)
 
@@ -30,4 +30,8 @@ Use Space to start or pause with the page focused. The left and right arrows ste
 - [world.js](world.js) defines the whole simulation. `plan` schedules fog before departures, `when` checks for fog, and `end` counts completed crossings. `world.events(0, DAY)` supplies the solid bars. Rejections from `world.trace(0, DAY)` supply the stripes.
 - [play.js](play.js) maps the clock to `world.at(time)`. Only a seed or rule change rebuilds the world. The inspector reads the same snapshot as the canvas.
 - [paint.js](paint.js) draws a 600 × 184 pixel scene. Event progress places the boat between the docks. Completed crossings determine which way it goes. The sky and waves depend on simulated time.
-- [build.mjs](build.mjs) bundles that example into a portable page. The [simulation tests](../../test/harbour.test.js) and [offline browser test](../../stress/release.test.js) run under `npm run check`.
+- [build.mjs](build.mjs) bundles that example into a portable page. Run `npm run test:harbour` with Playwright Chromium installed to check the [simulation](../../test/harbour.test.js) and [offline page](../../stress/harbour.test.js).
+
+## Deployment
+
+The [GitHub Pages workflow](../../.github/workflows/pages.yml) builds and tests relevant pull requests. Changes to the playground or engine on `main` publish the tested HTML and the README panorama. To redeploy, run **Little Harbour · GitHub Pages** from Actions on `main`. This workflow is independent of npm releases.
