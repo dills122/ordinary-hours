@@ -34,10 +34,12 @@ PW_ENGINE=webkit npm run test:browser
 | `npm run test:storage` | Concurrent fallback calls, failed writes, schema conflicts, unavailable storage, first visits, damaged records, out-of-order writes, retention and revision changes |
 | `npm run test:soak` | Each example advances through 3,650 days and 50,000 further frame reads, then rewinds and replays |
 | `npm run test:browser` | Six simultaneous tabs, restart with a persistent profile, tab isolation, reset, stale handles, storage failure, Node/browser agreement and checkpoint reloads |
-| `npm run test:package` | Pack the public files, install offline in a temporary project, compile a strict TypeScript consumer and execute it in Node |
+| `npm run test:package` | Pack and install offline, compile strict TypeScript consumers with NodeNext and bundler resolution, and execute the npm consumer in Node |
 | `npm run test:archive -- ./ordinary-hours-0.3.0-alpha.7.tgz` | Check an already packed archive and both browser filenames without rebuilding |
 
 `npm run test:release` builds the ES module and classic script, compares module output with source and opens the jam starter offline in Chromium. The upgrade test loads the actual alpha.1 starter on a fixed clock, swaps only the runtime, upgrades the starter, reloads it, then returns to alpha.1. It compares the visitor seed and displayed frame throughout.
+
+The [npm consumer](tools/consumer.mts) checks inferred and explicit payloads, nested reads, duration selectors, filters, handoffs and daily records. Negative examples must fail type checking. The [kit consumer](tools/consumer-kit.mts) uses both offline module names and both global declarations together. The checks use `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess` and `verbatimModuleSyntax` with only the ES2022 library.
 
 ### Run and replay the state machines
 
@@ -47,6 +49,12 @@ The [handoff model](stress/handoff-machine.test.js) scans a small clock independ
 
 ```sh
 FC_SEED=424242 FC_RUNS=20000 node --test stress/handoff-machine.test.js stress/handoff.test.js stress/itinerary.test.js
+```
+
+The [duration tests](stress/duration.test.js) count unfinished orders independently of the engine, then compare numeric and ranged schedules with alpha.7. The [forecast tests](stress/forecast.test.js) scan each tick for eligible residents and compare predicted handoffs with fresh and restored playback. Run all four properties with a reproducible seed.
+
+```sh
+FC_SEED=424242 FC_RUNS=25000 node --test stress/duration.test.js stress/forecast.test.js
 ```
 
 Set `FC_RUNS` to the number of cases **per property** and choose the generator seed. This is independent of the painting's seed. The first command runs the models alone. The second includes the rest of the generated suite.
