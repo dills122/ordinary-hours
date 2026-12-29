@@ -1,5 +1,15 @@
 # Changes
 
+## Unreleased · 1.0.0
+
+The first stable release will make the 1.x API the default for new npm installs. The [compatibility policy](https://github.com/dills122/ordinary-hours/blob/main/docs/compatibility-policy.md) covers seeded replay, JavaScript and TypeScript, browser aliases and saved worlds.
+
+- **Coming from alpha.4.** Later releases add recorded actions, checkpoint migrations, per-resident schedules, seamless handoffs, forecasts and traces. Use the [upgrade checklist](https://github.com/dills122/ordinary-hours/blob/main/docs/upgrading.md#from-alpha-to-10) to test a copy before using new features. Keep a backup that the old reader understands.
+- **Coming from alpha.9.** Check the RC1 notes below for overlapping reads, cancellation and browser storage recovery. The optional `ordinary-hours/helpers` import converts a wall clock to a fixed-rate world clock.
+- **Coming from RC1.** Keep the same seed, epoch, rules and save revision for a runtime-only upgrade. The [API reference](docs/api.md), [cookbook](docs/cookbook.md) and [troubleshooting guide](docs/troubleshooting.md) ship in the package.
+- **Original jam entries.** Leave judged editions and their downloads pinned. Both Living Timeline and Ordinary Hours filenames remain available in the kit.
+- **Offline authoring.** The kit gains a local guide to the starter, handoffs and storage. The cookbook’s JavaScript recipes display their results in the starter panel.
+
 ## 1.0.0-rc.1 · First release candidate
 
 Try the candidate in a copy of your project with `npm install --save-exact ordinary-hours@1.0.0-rc.1`. It uses the `next` channel. Keep published paintings pinned. The seed namespace and save formats are unchanged.

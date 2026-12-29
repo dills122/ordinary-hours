@@ -21,5 +21,6 @@ for (const [name, global] of [['ordinary-hours', 'OrdinaryHours'], ['living-time
     `declare var ${global}: typeof import('./${name}.js')\n`)
 }
 await copyFile('LICENSE', 'dist/LICENSE')
+await copyFile('jam/README.md', 'dist/README.md')
 await copyFile('jam/index.html', 'dist/index.html')
 await copyFile('jam/world.js', 'dist/world.js')

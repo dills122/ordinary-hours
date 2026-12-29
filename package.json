@@ -39,6 +39,7 @@
     "dist/world.js",
     "dist/index.html",
     "dist/LICENSE",
+    "dist/README.md",
     "examples/*.js",
     "docs/api.md",
     "docs/cookbook.md",

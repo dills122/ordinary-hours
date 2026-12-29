@@ -66,7 +66,7 @@ jobs:
           tar -xzf "$ARCHIVE" package/dist
           version=${ARCHIVE#ordinary-hours-}
           kit="ordinary-hours-jam-kit-v${version%.tgz}.zip"
-          (cd package/dist && zip -X -q "../../$kit" LICENSE index.html ./*.js ./*.d.ts)
+          (cd package/dist && zip -X -q "../../$kit" LICENSE README.md index.html ./*.js ./*.d.ts)
           cp package/dist/ordinary-hours.* .
           sha256sum "$ARCHIVE" "$kit" ordinary-hours.* > SHA256SUMS
           unzip -tq "$kit"

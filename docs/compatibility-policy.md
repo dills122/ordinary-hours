@@ -1,10 +1,10 @@
 # The 1.x compatibility policy
 
-This is the proposed contract for 1.0. The published alpha.9 package is the reference for unchanged, single-reader playback and saves. Earlier alpha releases keep their original downloads. Test an upgrade on a copy before changing a published painting.
+Ordinary Hours preserves the [public API](../api/1.x.md), deterministic playback and compatible saves throughout 1.x. The 1.0 API is frozen at [1.0.0-rc.1](https://github.com/dills122/ordinary-hours/releases/tag/v1.0.0-rc.1). We also keep the published alpha.9 package as a reference for single-reader playback and saves. Earlier alpha releases keep their original downloads.
 
 ## What stays compatible
 
-Within 1.x, a runtime upgrade alone should let a visitor reopen the same world, see the same scene data and continue from the same save. Keep the seed, epoch, day length, initial state, rule definitions and order, inputs, callback behavior and save revision fixed. Use synchronous deterministic callbacks. A host that reads wall time or changes its own random stream inside a rule can change the story.
+Within 1.x, a runtime upgrade alone must let a visitor reopen the same world, see the same scene data and continue from the same save. Keep the seed, epoch, day length, initial state, rule definitions and order, inputs, callback behavior and save revision fixed. Use synchronous deterministic callbacks. A host that reads wall time or changes its own random stream inside a rule can change the story.
 
 | Surface | Promise for 1.x |
 | --- | --- |
@@ -14,7 +14,7 @@ Within 1.x, a runtime upgrade alone should let a visitor reopen the same world, 
 | Optional helpers | Keep the [typed](../src/helpers.d.ts) `ordinary-hours/helpers` entry point separate. Preserve fixed-rate clock rounding, range checks and explicit wall-time input. |
 | Diagnostics | Preserve documented error classes, checkpoint refusal reasons, trace outcomes and boolean results. Use these values to decide how to recover. Message wording, stack traces, package internals and bundle layout may change. |
 
-Patch releases fix defects. Minor releases can add compatible features. A change that would alter a valid existing timeline needs an opt-in path or a new major version. Document observable fixes and migrations in the [changelog](../CHANGELOG.md). Deprecate public APIs with a replacement before removing them in a major release.
+Patch releases fix defects while preserving valid calls, timelines and saves. Minor releases can add compatible features. A change that would alter a valid existing timeline needs an opt-in path or a new major version. Document observable fixes and migrations in the [changelog](../CHANGELOG.md). Deprecate public APIs with a replacement before removing them in a major release.
 
 ## What a seed reproduces
 
@@ -38,7 +38,7 @@ Keep replay bounded. The default limit is 250,000 steps. An asynchronous budget 
 
 Only restore trusted data. Check a world save with `inspectCheckpoint` before replacing anything. A new engine version alone should never require a new content revision. When changing callbacks, rules or external inputs, bump the revision yourself and [migrate a copy](../README.md#upgrade-an-existing-save). Reads before the migration boundary throw. The host owns changes to its separate history model.
 
-New 1.x readers must accept compatible saves from earlier 1.x versions. Keep the original save for rollback. Older engines may have no way to interpret a newly introduced feature.
+New 1.x readers must accept compatible saves from earlier 1.x versions. To [rehearse an upgrade](upgrading.md), keep a copy of the original application and saves. Rollback to an older reader is safe only for formats and features it understands. Test both directions before switching an existing painting.
 
 ## Before shipping
 

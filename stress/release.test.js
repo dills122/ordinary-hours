@@ -4,7 +4,7 @@ import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { guideExamples } from '../tools/author-guide.mjs'
+import { guideExamples, readmeExample } from '../tools/author-guide.mjs'
 import { chromium } from 'playwright'
 import { createWorld as bundled } from '../dist/living-timeline.js'
 import { createWorld } from '../src/index.js'
@@ -140,7 +140,14 @@ test('the starter and every JavaScript recipe run as world.js in an offline kit'
     ])
     assert.deepEqual(errors, [], name)
     assert.equal(printed.text(), expected, name)
-    if (name === 'ferry') assert.equal(await page.locator('#data').textContent(), expected)
+    assert.equal(await page.locator('#data').textContent(), expected, name)
+  }
+  const handoff = await readmeExample('dist', 'Try a handoff')
+  for (const clear of [true, false]) {
+    await writeFile(join(dir, 'world.js'), handoff.replace('const clear = true', 'const clear = ' + clear))
+    await page.goto(pathToFileURL(join(dir, 'index.html')).href)
+    assert.deepEqual(errors, [])
+    assert.equal(await page.locator('#data').textContent(), clear ? 'light · accepted' : 'dark · when')
   }
 })
 

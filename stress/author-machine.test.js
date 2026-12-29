@@ -112,16 +112,20 @@ class Visit {
       real.world.at(latest)
       model.now = Math.max(epoch, latest - this.value)
     } else if (this.kind === 'reload') {
-      const point = JSON.parse(JSON.stringify(real.world.save()))
+      // The host stores the input cutoff separately from a rewound checkpoint.
+      const visit = JSON.parse(JSON.stringify({ point: real.world.save(), furthest: latest }))
       real.world = open(epoch)
-      assert.deepEqual(real.world.inspectCheckpoint(point), { ok: true })
-      assert.equal(real.world.restore(point), true)
+      assert.deepEqual(real.world.inspectCheckpoint(visit.point), { ok: true })
+      assert.equal(real.world.restore(visit.point), true)
+      real.world.at(visit.furthest)
     } else {
       diagnose(model, real.world)
     }
     frame(model, real.world)
-    if (this.kind === 'rewind' && model.now < latest) {
+    if ((this.kind === 'rewind' || this.kind === 'reload') && model.now < latest) {
+      const before = real.world.deeds
       assert.throws(() => real.world.record('book', 'preview', model.now), RangeError)
+      assert.deepEqual(real.world.deeds, before)
     }
   }
 }
@@ -138,7 +142,7 @@ test('bookings, rejections and passengers survive scrubbing and reloading the fe
     const real = { world: open(epoch) }
     // Always cross a tied departure with one rejected attempt in the journal.
     for (const visit of [new Visit('book', passenger), new Visit('book', 'Bea'),
-      new Visit('sail', 0), new Visit('rewind', 1), new Visit('book', 'Cal')]) visit.run(model, real)
+      new Visit('sail', 0), new Visit('rewind', 1), new Visit('reload'), new Visit('book', 'Cal')]) visit.run(model, real)
     fc.modelRun(() => ({ model, real }), steps)
     new Visit('rewind', model.latest - epoch).run(model, real)
     new Visit('reload').run(model, real)
