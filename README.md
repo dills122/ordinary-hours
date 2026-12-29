@@ -6,6 +6,8 @@ Pass a seed, a starting time and a few rules. Jump to any later instant, rewind 
 
 [First painting](#first-painting) · [API reference](docs/api.md) · [JavaScript and TypeScript cookbook](docs/cookbook.md) · [Troubleshooting](docs/troubleshooting.md)
 
+**[Play with Little Harbour](https://github.com/dills122/ordinary-hours/blob/main/examples/harbour/README.md)** · Scrub a ferry crossing, clear the fog to bring a cancelled departure back, and inspect the exact snapshot behind the scene. From a source checkout, run `npm ci` and `npm run demo:harbour`, then open `dist/little-harbour.html` offline.
+
 ## Install Ordinary Hours
 
 **Use RC1 for the examples below.** During the trial, a plain `npm install ordinary-hours` still gives new projects alpha.4. Pin RC1 in a new project or a copy of your painting and keep the lockfile.
