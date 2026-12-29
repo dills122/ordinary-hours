@@ -35,7 +35,8 @@ export function settings(config, options) {
   const { seed, epoch, dayLength, origin, rules, plan } = config
   portable(origin)
   const structure = [...rules].map(([type, r]) => [
-    type, r.at, r.duration, typeof r.cooldown === 'number' ? r.cooldown : { every: r.cooldown.every },
+    type, r.at, typeof r.duration === 'function' ? 'selector' : r.duration,
+    typeof r.cooldown === 'number' ? r.cooldown : { every: r.cooldown.every },
     r.chance, !!r.when, !!r.data, !!r.start, !!r.end,
     // Older runtimes must refuse keyed saves. Leave every legacy tuple unchanged.
     ...(r.occurrenceKey ? ['occurrenceKey'] : [])

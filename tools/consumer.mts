@@ -1,7 +1,8 @@
-import { createWorld, DAY, HOUR, recurring, overnight, seasonalTransition,
+import { createWorld, createHistory, openWorld, DAY, HOUR, recurring, overnight, seasonalTransition,
   type PlanContext, type EventContext, type EndContext, type SignalContext, type RecurringOptions,
   type SeasonalTransitionOptions, type Timeline, type CheckpointStatus,
-  type KeyedCooldown, type SelectionContext, type TimelineTrace } from 'ordinary-hours'
+  type KeyedCooldown, type SelectionContext, type TimelineTrace, type DurationContext,
+  type NextOptions, type WorldEvent } from 'ordinary-hours'
 
 type State = { count: number }
 type Data = { shift: number }
@@ -52,6 +53,8 @@ if (shift.at(1).active[0]?.data?.shift !== 7 || shift.events(3, 4)[0]?.type !== 
 const extra = createWorld<State, {}, Data>({ seed: 's', epoch: 0, checkpoints: saved, initial: { count: 0 },
   rules: { watch: { start({ cancel, end, state }) {
     cancel('watch', item => item.data?.shift === 12)
+    // @ts-expect-error a handoff can explicitly pass null
+    if (false) cancel('watch', item => item.data !== undefined && item.data.shift === 12)
     if (!end('absent')) state.count++
   } } }
 })
@@ -75,7 +78,74 @@ town.record('visit', { who: 'May' }, 0)
 if (town.events(0, 1).length !== 1) throw new Error('Keyed visit')
 const trace: TimelineTrace<Guest> = town.trace(0, 2, { limit: 2 })
 if (trace.truncated || trace.entries[1]?.outcome !== 'keyedCooldown') throw new Error('Timeline trace')
+
+// An untyped field must fail even if TypeScript could assign it to a narrower type.
+type UntypedKeys<T> = { [K in keyof T]-?: 0 extends (1 & T[K]) ? K : never }[keyof T]
+type ExpectNone<T extends never> = T
+type RuntimeChecks = ExpectNone<UntypedKeys<typeof import('ordinary-hours')> |
+  UntypedKeys<DurationContext<Town, Guest>> | UntypedKeys<WorldEvent<Guest>> | UntypedKeys<typeof town>>
+
+const cafe = createWorld({
+  seed: 'cafe', epoch: 0, initial: ({ pick }) => ({ queue: pick('line', [1, 2]) }),
+  rules: {
+    seat: {
+      at: 1,
+      data({ pick }): Guest { return { who: pick('guest', ['Ada', 'Bea']) } },
+      duration({ read, data }) {
+        const count = read('queue') ?? 0
+        return count + (data?.who === 'Bea' ? 2 : 1)
+      },
+      start({ state }) { state.queue++ },
+      end({ after, event }) { after('leave', 1, event.data) }
+    },
+    leave: {}
+  },
+  signals: ({ state }) => ({ waiting: state.queue > 0 })
+})
+const waiting: boolean = cafe.at(0).signals.waiting
+const seat = cafe.next('seat', { within: 1, where: e => e.data?.who === 'Bea' })
+const who: string | undefined = seat?.data?.who
+if (!waiting || (seat && who !== 'Bea')) throw new Error('Filtered forecast')
+const history = createHistory({ key: 'plates', seed: 'cafe', revision: '1',
+  initial: () => ({ count: 0 }), step: (state, day) => ({ served: ++state.count, day }) })
+const served: number = history.at(0).served
+if (served !== 1) throw new Error('History inference')
+
+async function browser() {
+  const options: NextOptions<Guest> = { within: DAY, where: e => e.data?.who === 'May' }
+  const w = await openWorld<Town, {}, Guest>({ epoch: 0, checkpoints: saved,
+    initial: { people: {} }, rules: { visit: {
+      duration: ({ data, read }) => read('people', data?.who ?? '', 'home') ? HOUR : 0
+    } }
+  })
+  await w.atAsync(0)
+  const event: WorldEvent<Guest> | null = w.next('visit', options)
+  return event
+}
+
 if (false) {
+  // @ts-expect-error unknown payloads need a type or narrowing
+  createWorld({ epoch: 0 }).at(0).active[0]?.data?.who
+  // @ts-expect-error the inferred guest has no surname
+  seat?.data?.surname
+  // @ts-expect-error history rows retain their field types
+  const bad: string = history.at(0).served
+  // @ts-expect-error an inferred signal is boolean
+  const lights: number = cafe.at(0).signals.waiting
+  // @ts-expect-error selectors must return milliseconds
+  createWorld({ epoch: 0, rules: { visit: { duration: () => 'two minutes' } } })
+  // @ts-expect-error duration selection is synchronous
+  createWorld({ epoch: 0, rules: { visit: { duration: async () => 10 } } })
+  // @ts-expect-error only known state keys can be read
+  createWorld({ epoch: 0, initial: { size: 1 }, rules: { visit: { duration: ({ read }) => read('typo') ?? 0 } } })
+  // @ts-expect-error filters must return booleans
+  cafe.next('seat', { within: 2, where: event => event.start })
+  // @ts-expect-error async predicates are rejected
+  cafe.next('seat', { within: 2, where: async () => true })
+  // @ts-expect-error a filtered event has a typed guest payload
+  cafe.next('seat', { within: 2, where: e => e.data?.surname === 'May' })
+  // @ts-expect-error forecast events do not have a progress field
+  cafe.next('seat', { within: 2, where: e => e.progress > 0 })
   // @ts-expect-error occurrence keys must be strings or numbers when provided
   createWorld({ epoch: 0, rules: { visit: { occurrenceKey: () => false } } })
   // @ts-expect-error cooldown keys cannot be objects
