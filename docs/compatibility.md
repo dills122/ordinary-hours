@@ -1,5 +1,7 @@
 # Check a runtime upgrade
 
+Use the [upgrade and rollback checklist](upgrading.md) to pin one distribution, refresh offline copies and keep the original saves safe.
+
 Before swapping the script in a painting, compare two fresh worlds using the same seed, epoch, day length, rules and checkpoint revision. Run the [Farwell fixture](../tools/compare-farwell.mjs) from a source checkout with Node 20.11+.
 
 ```sh

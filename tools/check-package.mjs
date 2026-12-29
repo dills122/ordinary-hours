@@ -12,11 +12,12 @@ const run = (args, cwd = dir) => execFileSync(process.execPath, args, {
   cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit']
 })
 const npm = [process.env.npm_execpath, '--cache', join(dir, 'cache'), '--offline', '--ignore-scripts']
+const pack = cwd => join(dir, run([...npm, 'pack', '--silent', '--pack-destination', dir], cwd).trim())
+const install = [...npm, 'install', '--no-audit', '--no-fund', '--package-lock=true']
 try {
   const { name, version } = JSON.parse(await readFile('package.json', 'utf8'))
   assert.equal(name, 'ordinary-hours')
-  const archive = process.argv[2] ? resolve(process.argv[2]) :
-    join(dir, run([...npm, 'pack', '--silent', '--pack-destination', dir], process.cwd()).trim())
+  const archive = process.argv[2] ? resolve(process.argv[2]) : pack(process.cwd())
   const files = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' }).trim().split(/\r?\n/)
     .map(file => file.replace(/^package\//, ''))
   for (const path of ['src/index.js', 'src/index.d.ts', 'dist/ordinary-hours.global.js',
@@ -30,13 +31,22 @@ try {
     assert.match(path, /^(src\/|dist\/|examples\/|LICENSE$|package\.json$|README\.md$|CHANGELOG\.md$|TESTING\.md$)/)
   }
   await writeFile(join(dir, 'package.json'), '{"private":true,"type":"module"}')
-  run([...npm, 'install', '--no-audit', '--no-fund', archive])
   const root = join(dir, 'node_modules', name)
+  // Repack the pinned release locally. The consumer always imports the real
+  // package name, with a new Node process on each side of the lockfile change.
+  await copyFile('tools/upgrade-consumer.mjs', join(dir, 'upgrade.mjs'))
+  run([...install, pack(resolve('node_modules/ordinary-hours-alpha4'))])
+  assert.equal(JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version, '0.3.0-alpha.4')
+  const old = JSON.parse(run(['upgrade.mjs']))
+  run([...install, archive])
+  run([...npm, 'ci', '--no-audit', '--no-fund'])
+  assert.deepEqual(JSON.parse(run(['upgrade.mjs', JSON.stringify(old.point)])), old)
   const metadata = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
   assert.equal(metadata.name, name)
   assert.equal(metadata.version, version)
   assert.ok(!metadata.private)
   assert.deepEqual(Object.keys(metadata.dependencies ?? {}), [])
+  assert.deepEqual(await readFile(join(root, 'dist/LICENSE')), await readFile(join(root, 'LICENSE')))
   for (const ext of ['.js', '.global.js', '.d.ts']) {
     const built = await readFile(join(root, 'dist/ordinary-hours' + ext), 'utf8')
     assert.equal(built, await readFile(join(root, 'dist/living-timeline' + ext), 'utf8'))
@@ -57,7 +67,7 @@ try {
     throw error
   }
   run(['consumer.mjs'])
-  console.log(name, version, files.length, 'files. Offline install, declarations and runtime passed.')
+  console.log(name, version, files.length, 'files. Offline alpha.4 upgrade, clean install, declarations and runtime passed.')
 } finally {
   await rm(dir, { recursive: true, force: true })
 }
