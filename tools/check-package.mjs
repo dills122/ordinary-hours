@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkRepository } from './release.mjs'
+import { checkPublicApi } from './public-api.mjs'
+import { checkGuideLinks, guideExamples, guides } from './author-guide.mjs'
 
 // Build first, then exercise exactly the files a package consumer receives.
 // The scratch project has no access to the checkout's node_modules.
@@ -26,13 +28,13 @@ try {
     'dist/ordinary-hours.global.d.ts', 'dist/living-timeline.global.d.ts',
     'dist/ordinary-hours.js', 'dist/ordinary-hours.d.ts', 'dist/living-timeline.global.js',
     'dist/living-timeline.js', 'dist/living-timeline.d.ts', 'dist/world.js', 'dist/index.html',
-    'examples/after-hours.js', 'examples/post-office.js', 'LICENSE', 'README.md', 'CHANGELOG.md']) {
+    'examples/after-hours.js', 'examples/post-office.js', 'LICENSE', 'README.md', 'CHANGELOG.md', ...guides]) {
     assert.ok(files.includes(path), 'Missing ' + path)
   }
   const testing = ['tools/compare.mjs', 'tools/compare.d.mts', 'tools/outcomes.mjs']
   for (const path of testing) assert.ok(files.includes(path), 'Missing ' + path)
   for (const path of files) {
-    if (testing.includes(path)) continue
+    if (testing.includes(path) || guides.includes(path)) continue
     assert.match(path, /^(src\/|dist\/|examples\/|LICENSE$|package\.json$|README\.md$|CHANGELOG\.md$|TESTING\.md$)/)
   }
   await writeFile(join(dir, 'package.json'), '{"private":true,"type":"module"}')
@@ -48,13 +50,21 @@ try {
   assert.deepEqual(JSON.parse(run(['upgrade.mjs', JSON.stringify(old.point)])), old)
   const metadata = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
   checkRepository(metadata)
-  // A new author should be able to paste the starter unchanged into either language.
-  const readme = await readFile(join(root, 'README.md'), 'utf8')
-  const ferry = readme.split('### First painting')[1]?.split('```js\n')[1]?.split('```')[0]
-  assert.ok(ferry, 'Missing first painting in the packaged README')
-  await writeFile(join(dir, 'ferry.mjs'), ferry)
-  assert.equal(run(['ferry.mjs']).trim(), 'Day · blue ferry 50% across')
-  await writeFile(join(dir, 'ferry.mts'), ferry)
+  await checkPublicApi(root)
+  await checkGuideLinks(root)
+  const examples = await guideExamples(root)
+  // Run the original JS and compile the starter a second time as strict TS.
+  const typed = []
+  for (const { name, source, lang, expected } of examples) {
+    if (lang === 'js') {
+      await writeFile(join(dir, name + '.mjs'), source)
+      assert.equal(run([name + '.mjs']).trim(), expected, name)
+    }
+    if (lang === 'ts' || name === 'ferry') {
+      await writeFile(join(dir, name + '.mts'), source)
+      typed.push(name + '.mts')
+    }
+  }
   assert.equal(metadata.name, name)
   assert.equal(metadata.version, version)
   assert.ok(!metadata.private)
@@ -78,7 +88,7 @@ try {
     '--verbatimModuleSyntax', '--target', 'ES2022']
   const portable = [...strict, '--lib', 'ES2022']
   try {
-    run([...strict, '--lib', 'ES2022,DOM', '--module', 'NodeNext', '--noEmit', 'ferry.mts'])
+    run([...strict, '--lib', 'ES2022,DOM', '--module', 'NodeNext', '--noEmitOnError', ...typed])
     run([...portable, '--module', 'NodeNext', '--noEmitOnError', 'consumer.mts', 'consumer-comparison.mts'])
     run([...portable, '--module', 'ESNext', '--moduleResolution', 'bundler', '--noEmit',
       'consumer.mts', 'consumer-kit.mts', 'consumer-comparison.mts'])
@@ -86,8 +96,24 @@ try {
     console.error(error.stdout)
     throw error
   }
+  for (const { name, expected } of examples) {
+    if (typed.includes(name + '.mts')) assert.equal(run([name + '.mjs']).trim(), expected, name)
+  }
   run(['consumer.mjs'])
   run(['consumer-comparison.mjs'])
+  // Give the same consumer a private copy with two incompatible edits. Verify
+  // the compiler catches both even if someone approves a new API report.
+  const source = await readFile(join(root, 'src/index.d.ts'), 'utf8')
+  const broken = source.replace('export const HOUR: number', '').replace('at(time?: number)', 'at(time?: 0)')
+  await writeFile(join(dir, 'broken.d.ts'), broken)
+  const consumer = await readFile(join(dir, 'consumer.mts'), 'utf8')
+  await writeFile(join(dir, 'probe.mts'), consumer.replace("from 'ordinary-hours'", "from './broken.js'"))
+  assert.throws(() => run([...portable, '--module', 'NodeNext', '--noEmit', 'probe.mts']), error => {
+    assert.match(error.stdout, /TS2305: .*HOUR/)
+    assert.match(error.stdout, /TS2345: .*parameter of type '0/)
+    return true
+  })
+  console.log('Public API, guide links,', examples.length, 'examples and compiler regression probes passed.')
   console.log(name, version, files.length, 'files. Offline alpha.4 upgrade, clean install, declarations and runtime passed.')
 } finally {
   await rm(dir, { recursive: true, force: true })
