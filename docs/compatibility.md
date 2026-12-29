@@ -6,15 +6,17 @@ Before swapping the script in a painting, compare two fresh worlds using the sam
 
 ## Compare two packages in a separate project
 
-`ordinary-hours/testing` provides `compare` and TypeScript declarations for Node 20.11+. It ships separately from the browser entry and offline kit. Published alpha.8 and earlier packages lack this export.
+Starting with alpha.9, `ordinary-hours/testing` provides `compare` and TypeScript declarations for Node 20.11+. It ships separately from the browser entry and offline kit.
 
-To try the current candidate, run `npm ci` in the engine checkout. In an empty directory next to that checkout, install a pinned reference under an alias and the candidate from its npm archive. These commands assume the checkout is named `ordinary-hours`.
+In an empty directory, install the version your painting uses under an alias and the version you want to try under its usual name. This example checks an upgrade from alpha.7 to alpha.9.
 
 ```sh
 npm init -y
 npm install --save-exact ordinary-hours-pinned@npm:ordinary-hours@0.3.0-alpha.7
-npm install --save-exact "./$(npm pack --silent ../ordinary-hours)"
+npm install --save-exact ordinary-hours@0.3.0-alpha.9
 ```
+
+To test an unpublished change, run `npm ci` in the engine checkout and use its packed archive for the last install. From a directory beside a checkout named `ordinary-hours`, run `npm install --save-exact "./$(npm pack --silent ../ordinary-hours)"`.
 
 Save this as `compare.mjs` and run `node compare.mjs`. Use the same imports in a TypeScript ES module with NodeNext resolution.
 
