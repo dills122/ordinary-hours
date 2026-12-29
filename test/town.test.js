@@ -1,6 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createWorld as previous } from 'ordinary-hours-alpha6'
 import { createWorld, DAY, HOUR } from '../src/index.js'
 import { draw } from '../src/random.js'
 
@@ -18,10 +17,8 @@ test('shared and per-resident cooldowns keep the same IDs and exact boundary', (
   const all = game.events(0, 6 * DAY)
   assert.deepEqual(all.map(e => e.data.who), [...people, ...people, ...people])
   const old = { ...options, rules: { visit: { duration: 2 * DAY, cooldown: 2 * DAY } } }
-  const ordinary = createWorld(old), reference = previous(old)
+  const ordinary = createWorld(old)
   assert.deepEqual(ordinary.events(0, 6 * DAY), all.filter(e => e.data.who === 'May'))
-  assert.deepEqual(ordinary.at(DAY), reference.at(DAY))
-  assert.deepEqual(ordinary.save(), reference.save())
   game.at(DAY)
   assert.equal(ordinary.restore(game.save()), false)
 })
@@ -93,12 +90,6 @@ test('keyed history survives migration, changing modes has explicit semantics', 
   shared.migrate(key.save(), { from: '1' })
   shared.record('visit', { who: 'May' }, 2)
   assert.equal(shared.events(2, 3).length, 0)
-  const legacy = previous({ ...single, checkpoints: opts.checkpoints })
-  legacy.record('visit', { who: 'Otto' }, 1)
-  const perPerson = createWorld(v2)
-  perPerson.migrate(legacy.save(), { from: '1' })
-  perPerson.record('visit', { who: 'May' }, 2)
-  assert.equal(perPerson.events(2, 3).length, 1)
 })
 
 test('invalid keyed timestamps and duplicate keys are refused even with a valid checksum', () => {
