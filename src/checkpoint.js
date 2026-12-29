@@ -272,7 +272,9 @@ export function archive(spec) {
       journal.locked = true
     }
     remember(points, point, spec.keep)
-    return true
+    // A supplied journal can extend this point even at the very same tick.
+    // The validated prefix is reusable, but the extra actions still need saving.
+    return { time: point.time, complete: deeds.length === journal.deeds.length }
   }
   function save(time, live) {
     const point = encode(spec, time, live)

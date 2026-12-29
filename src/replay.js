@@ -265,7 +265,7 @@ export function playback(config, sample, options, checkpoint, storage, deeds) {
     inspectCheckpoint: point => inspect(spec, point),
     restore: point => {
       if (writing || busy || readers) return false
-      return enabled().restore(point)
+      return Boolean(enabled().restore(point))
     },
     async flush() {
       if (storage && live && lastSaved !== lastTime) save()
@@ -286,11 +286,15 @@ export function playback(config, sample, options, checkpoint, storage, deeds) {
   }
   if (!storage) return ready()
   return storage.read(spec, game).then(({ points, games }) => {
-    for (const point of points) cache.restore(point)
+    // Only a durable point with the full journal counts toward the save
+    // interval. A bundled point or a retried action may still need writing.
+    for (const point of points) {
+      const restored = cache.restore(point)
+      if (restored && restored.complete && (lastSaved === undefined || restored.time > lastSaved)) {
+        lastSaved = restored.time
+      }
+    }
     if (games && !journal.locked) throw new Error('Invalid or incompatible stored game checkpoint')
-    // Only persisted records count toward the save interval. A bundled
-    // checkpoint may still need to be saved on this visitor's first read.
-    lastSaved = cache.before(Infinity)?.time
     return ready()
   })
 }

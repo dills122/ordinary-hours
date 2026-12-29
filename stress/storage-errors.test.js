@@ -12,6 +12,38 @@ function setup(t) {
   })
 }
 
+test('a blocked seed operation settles before a late connection can read or clear a seed', async t => {
+  setup(t)
+  const saved = await openSeed('before')
+  const real = window.indexedDB
+  const calls = []
+  let request
+  window.indexedDB = {
+    open() {
+      request = { result: {
+        transaction() { calls.push('read'); throw new Error('unexpected transaction') },
+        close() { calls.push('close') }
+      } }
+      queueMicrotask(() => request.onblocked?.())
+      return request
+    }
+  }
+  // A blocked request may remain pending indefinitely. Bound the test with
+  // a task boundary rather than a performance threshold.
+  const settled = result => Promise.race([result, new Promise((_, reject) =>
+    setImmediate(() => reject(new Error('Waiting for a late connection'))))])
+  const fallback = await settled(openSeed('blocked'))
+  assert.equal(fallback.mode, 'memory')
+  request.onsuccess()
+  await assert.rejects(settled(saved.clear()), /blocked/)
+  request.onsuccess()
+  assert.deepEqual(calls, ['close', 'close'])
+  window.indexedDB = real
+  assert.equal((await openSeed('before')).seed, saved.seed)
+  assert.equal(await fallback.clear(), true)
+  assert.equal((await openSeed('blocked')).mode, 'persistent')
+})
+
 test('a rejected save is a memory seed, including simultaneous callers and stale resets', async t => {
   setup(t)
   t.mock.method(IDBObjectStore.prototype, 'put', () => { throw new Error('quota') })

@@ -29,13 +29,14 @@ PW_ENGINE=webkit npm run test:browser
 | Command | What it checks |
 | --- | --- |
 | `npm test` | Time boundaries, deterministic replay, instance isolation, scene examples, malformed input, portable checkpoints, cancellation and step limits |
-| `npm run test:models` | Generated commands for the port, visitor storage, mailbox, resident visits, handoffs, host history, migrations, competing tabs, overlapping reads, cross-version saves and releases |
+| `npm run test:models` | Generated commands for the port, visitor storage, mailbox, resident visits, handoffs, host history, migrations, competing tabs, overlapping reads, cross-version saves, releases, long journals and interrupted storage |
 | `npm run test:generated` | Runs the models plus properties for malformed inputs, interpolation, schedules, traces, checkpoints and compatibility with pinned releases. The default is 300 cases per property |
 | `npm run test:deep` | Repeats the generated suite with three fixed seeds and 1,000 cases per property per seed. Stops on the first failing seed |
 | `npm run test:painting-adapters` | Offline fixtures that detect missing or changed cast members, clock drift, empty probes and shared host failures |
 | `npm run --silent test:paintings` | Separate integration run with pinned external sources. Prints JSON for each upgrade and rollback. See the [sample report](integrations/paintings/report.md) |
 | `npm run test:storage` | Concurrent fallback calls, failed writes, schema conflicts, unavailable storage, first visits, damaged records, out-of-order writes, retention and revision changes |
-| `npm run test:soak` | Each example advances through 3,650 days and 50,000 further frame reads, then rewinds and replays |
+| `npm run test:soak` | Advance the examples through 3,650 days and 50,000 further reads, rewind and replay, then check five-year journal, storage and step budgets |
+| `npm run benchmark:longevity` | Measure cold, daily, rewind, reload and migration costs and compare retained keys, actions and serialized bytes. See [long-running worlds](docs/long-running-worlds.md) |
 | `npm run test:browser` | Six simultaneous tabs, competing game saves, restart with a persistent profile, tab isolation, reset, stale handles, storage failure, Node/browser agreement and checkpoint reloads |
 | `npm run test:package` | Upgrade a disposable npm consumer offline from a local repack of alpha.4, reinstall from the updated lockfile with `npm ci`, replay a save across midnight and a rewind, check the kit license and aliases, compile strict NodeNext and bundler TypeScript consumers, and run the Node consumer |
 | `npm run test:archive -- ./ordinary-hours-0.3.0-alpha.9.tgz` | Check an already packed archive and both browser filenames without rebuilding |
@@ -48,7 +49,7 @@ The [comparison consumer](tools/consumer-comparison.mts) imports `ordinary-hours
 
 ### Exercise failures and recovery
 
-Run `npm run test:deep` before a release for a longer pass over all the generated tests. This uses seeds `424242`, `-179127` and `987654321` in separate processes. At 63 properties the default run generates 189,000 cases. Change the size with `FC_RUNS=5000 npm run test:deep`. The ordinary `npm run check` includes the same properties at the shorter default and checks the real browsers and package separately.
+Run `npm run test:deep` before a release for a longer pass over all the generated tests. This uses seeds `424242`, `-179127` and `987654321` in separate processes. At 68 properties the default run generates 204,000 cases. Change the size with `FC_RUNS=5000 npm run test:deep`. The ordinary `npm run check` includes the same properties at the shorter default and checks the real browsers and package separately.
 
 The [fixed-rate clock properties](stress/clock.test.js) compare integer rates with exact arithmetic. A command model drives a fractional clock through overrides, failed reads, rewinds and restores while tracking the next scheduled bell.
 
@@ -56,7 +57,17 @@ The [Deep property tests workflow](.github/workflows/deep.yml) runs on Mondays a
 
 To reproduce a failure on the same commit, copy the logged `FC_SEED=… FC_RUNS=1000 npm run test:generated` command after `npm ci`. To repeat one seed on GitHub, choose **Actions → Deep property tests → Run workflow** and enter the signed seed. Leave it blank to try three fresh seeds. For the minimized example, [run the failing test alone](#run-and-replay-the-state-machines) with the reported `FC_PATH` and any `FC_REPLAY_PATH`.
 
-To focus on the eight recovery properties, run
+To exercise long-running worlds and interrupted storage together, run
+
+```sh
+FC_SEED=424242 FC_RUNS=1000 node --test stress/retention-machine.test.js stress/recovery-machine.test.js
+```
+
+- [Retention](stress/retention-machine.test.js) compares years of scans with reused and distinct cooldown keys. An independent ledger predicts accepted visits, retained keys and the exact replay work after eviction, rewinds, reloads and repeated migrations.
+- [Recovery](stress/recovery-machine.test.js) separates each tab's local actions from the durable branch. It injects quota errors, transaction aborts after a successful put and blocked opens that eventually succeed. It checks first visits, migration boundaries, same-tick retries, conflicting writers and the latest durable daily history.
+- [Browser checks](stress/browser.test.js) abort a native IndexedDB transaction and retry the action after confirming the original save in another tab. The quota exception and blocked notification are injected so the tests do not fill a disk or depend on a particular storage quota. Reload verifies the winning branch and the original seed. See [storage recovery](docs/storage-recovery.md).
+
+To focus on the earlier replay and migration properties, run
 
 ```sh
 FC_SEED=424242 FC_RUNS=1000 node --test stress/async-replay.test.js stress/rollback.test.js stress/migration-machine.test.js stress/tabs-machine.test.js stress/first-visit-machine.test.js
