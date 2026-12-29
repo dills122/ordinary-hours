@@ -8,6 +8,10 @@ on:
     paths:
       - '.github/workflows/browsers.yml'
       - 'stress/browser.test.js'
+      - 'README.md'
+      - 'jam/index.html'
+      - 'tools/author-guide.mjs'
+      - 'tools/build.mjs'
       - 'src/checkpoint.js'
       - 'src/history.js'
       - 'src/replay.js'

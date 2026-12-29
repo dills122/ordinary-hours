@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, firefox, webkit } from 'playwright'
 import { garden, relay } from '../examples/worlds.js'
+import { readmeExample } from '../tools/author-guide.mjs'
 
 const engine = { chromium, firefox, webkit }[process.env.PW_ENGINE ?? 'chromium']
 const launchOptions = { headless: true, executablePath: process.env.PW_EXECUTABLE_PATH }
@@ -42,6 +43,54 @@ async function visit(page, key = 'garden', mode = 'persistent') {
     return { seed: handle.seed, mode: handle.mode, at: garden(handle.seed).at(instant) }
   }, { key, mode, instant })
 }
+
+test('the README seed example reproduces the hull across browser reloads', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const page = await tab(await route(await browser.newContext()))
+  const content = await readmeExample('.', 'Remember just the seed')
+  async function sample() {
+    await page.addScriptTag({ type: 'importmap',
+      content: JSON.stringify({ imports: { 'ordinary-hours': '/src/index.js' } }) })
+    const [message] = await Promise.all([
+      page.waitForEvent('console', { predicate: msg => msg.type() === 'log', timeout: 5000 }),
+      page.addScriptTag({ type: 'module', content })
+    ])
+    return Promise.all(message.args().map(arg => arg.jsonValue()))
+  }
+  const first = await sample()
+  assert.equal(first[0], 'persistent')
+  assert.ok(first[1] && ['blue', 'green', 'red'].includes(first[2]))
+  await page.reload()
+  assert.deepEqual(await sample(), first)
+})
+
+test('the README reload example keeps the seed and counts departures from the first visit', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  const script = await readmeExample('.', 'Try a reload')
+  await page.route('**/*', async route => {
+    const { origin: host, pathname } = new URL(route.request().url())
+    if (host !== origin) return route.abort()
+    const file = pathname.slice(1)
+    if (!['index.html', 'world.js', 'ordinary-hours.global.js'].includes(file)) return route.abort()
+    const body = file === 'world.js' ? script : await readFile(join('dist', file))
+    await route.fulfill({ body, contentType: file.endsWith('.js') ? 'text/javascript' : 'text/html' })
+  })
+  async function visit(time, departures) {
+    await page.clock.setFixedTime(new Date(time))
+    await page.goto(origin + '/index.html')
+    await page.waitForFunction(() => document.getElementById('storage').textContent === 'Saved',
+      null, { timeout: 10000 })
+    assert.equal(await page.locator('#data').textContent(), 'Departures · ' + departures)
+    return page.locator('#seed').textContent()
+  }
+  const seed = await visit(instant, 1)
+  assert.ok(seed)
+  assert.equal(await visit(instant + 1, 1), seed)
+  assert.equal(await visit(instant + 86_400_000, 2), seed)
+})
 
 test('interrupted actions retry at the saved tick without replacing a competing tab', async t => {
   const browser = await engine.launch(launchOptions)
