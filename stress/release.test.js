@@ -54,6 +54,7 @@ test('the two offline builds expose the same scheduling helpers', async () => {
       }).events(0, 2).find(e => e.data === 'May').id
     }
     assert.equal(visitId(['May']), visitId(['Otto', 'May']))
+    assert.equal(w.trace(22, 23).entries[0].outcome, 'accepted')
     assert.equal(api.seasonalTransition(99, { start: 98, end: 3, period: 100, fadeIn: 2 }), .5)
   }
 })

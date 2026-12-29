@@ -43,6 +43,32 @@ async function visit(page, key = 'garden', mode = 'persistent') {
   }, { key, mode, instant })
 }
 
+test('successful and failed inspections leave the last persisted world alone', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const page = await tab(await route(await browser.newContext()))
+  const result = await page.evaluate(async () => {
+    const { openWorld } = await import('/src/index.js')
+    const world = await openWorld({
+      seed: 'rain', epoch: 0, dayLength: 10, maxSteps: 5,
+      checkpoints: { key: 'rain', revision: '1', interval: 1 },
+      rules: { shower: { at: 1, duration: 4 } }
+    })
+    world.at(0)
+    if (!await world.flush()) throw new Error('Expected IndexedDB')
+    let writes = 0, failed = false
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (...args) { writes++; return put.apply(this, args) }
+    try {
+      const view = world.trace(2, 10)
+      try { world.trace(2, 100) } catch (e) { failed = e instanceof RangeError }
+      await world.flush()
+      return { writes, failed, progress: view.active[0].progress, next: world.next('shower', { within: 1 }).start }
+    } finally { IDBObjectStore.prototype.put = put }
+  })
+  assert.deepEqual(result, { writes: 0, failed: true, progress: .25, next: 1 })
+})
+
 test('keyed visits keep active and pending IDs across an IndexedDB reload', async t => {
   const browser = await engine.launch(launchOptions)
   t.after(() => browser.close())

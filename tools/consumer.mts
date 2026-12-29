@@ -1,7 +1,7 @@
 import { createWorld, DAY, HOUR, recurring, overnight, seasonalTransition,
   type PlanContext, type EventContext, type SignalContext, type RecurringOptions,
   type SeasonalTransitionOptions, type Timeline, type CheckpointStatus,
-  type KeyedCooldown, type SelectionContext } from 'ordinary-hours'
+  type KeyedCooldown, type SelectionContext, type TimelineTrace } from 'ordinary-hours'
 
 type State = { count: number }
 type Data = { shift: number }
@@ -55,6 +55,8 @@ const town = createWorld<Town, {}, Guest>({ seed: 'town', epoch: 0,
 })
 town.record('visit', { who: 'May' }, 0)
 if (town.events(0, 1).length !== 1) throw new Error('Keyed visit')
+const trace: TimelineTrace<Guest> = town.trace(0, 2, { limit: 2 })
+if (trace.truncated || trace.entries[1]?.outcome !== 'keyedCooldown') throw new Error('Timeline trace')
 if (false) {
   // @ts-expect-error occurrence keys must be strings or numbers when provided
   createWorld({ epoch: 0, rules: { visit: { occurrenceKey: () => false } } })
