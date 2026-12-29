@@ -88,6 +88,12 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
     }
   }
 
+  function select(fn, time, id, data) {
+    const ctx = candidate(time, id)
+    ctx.data = structuredClone(data)
+    return fn(ctx)
+  }
+
   function scheduler(time, minDelay, parent) {
     return (type, delay, data, duration) => {
       if (!rules.has(type)) throw new Error('Unknown rule ' + type)
@@ -196,17 +202,21 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
       }
     }
     if (rule.when) {
-      const ctx = candidate(time, id)
-      ctx.data = structuredClone(data)
-      const allowed = rule.when(ctx)
+      const allowed = select(rule.when, time, id, data)
       if (typeof allowed !== 'boolean') throw new TypeError(type + '.when must return a boolean')
       if (!allowed) {
         decide?.(time, type, id, 'when')
         return
       }
     }
-    const duration = override ?? sample(rule.duration, seed, id, 'duration')
+    const duration = override ?? (typeof rule.duration === 'function'
+      ? select(rule.duration, time, id, data)
+      : sample(rule.duration, seed, id, 'duration'))
+    if (!Number.isSafeInteger(duration) || duration < 0) {
+      throw new RangeError(type + '.duration must return a nonnegative safe integer')
+    }
     const event = { id, type, start: time, end: time + duration, data }
+    if (!Number.isSafeInteger(event.end)) throw new RangeError(type + '.duration gives an unsafe finish time')
     if (keyed) {
       const keys = previous?.keys ?? new Map()
       keys.set(key, time)
@@ -239,7 +249,7 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
     } finally { available = false }
   }
 
-  function advance(until, { record, slice, findType, decide, steps = 0 } = {}) {
+  function advance(until, { record, slice, matches, decide, steps = 0 } = {}) {
     while (true) {
       const next = queue[0]
       const deed = journal.deeds[applied]
@@ -261,7 +271,7 @@ export function cursor({ seed, epoch, origin, dayLength, clock, rules, plan, max
         if (!scheduled) applied++
         const event = start(scheduled ? queue.shift() : structuredClone(deed), decide)
         if (event) {
-          if (event.type === findType) return { done: true, steps, time, event }
+          if (matches?.(event)) return { done: true, steps, time, event }
           record?.(event)
         }
       }

@@ -48,7 +48,9 @@ function prepare(rules, dayLength) {
     record(definition, name)
     const rule = { duration: 0, chance: 1, cooldown: 0, ...definition }
     if (rule.at !== undefined) rule.at = range(rule.at, name + '.at', dayLength - 1)
-    rule.duration = range(rule.duration, name + '.duration')
+    rule.duration = typeof rule.duration === 'function'
+      ? callback(rule.duration, name + '.duration')
+      : range(rule.duration, name + '.duration')
     const cd = rule.cooldown
     if (cd && typeof cd === 'object' && !Array.isArray(cd)) {
       const every = integer(cd.every, name + '.cooldown.every', 1)
