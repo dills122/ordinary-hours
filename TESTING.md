@@ -70,7 +70,7 @@ The release planner tests cover a missing package before registration, a prerele
 
 ## What the comparisons mean
 
-Use the [upgrade guide](docs/compatibility.md) to compare your own seeds, sample times and saves. Run `node tools/compare-farwell.mjs` after `npm ci` for a working example. The generated suite also checks unkeyed checkpoint bytes against alpha.7 and verifies that independent keyed visits keep their seeded results after a schedule edit.
+Use the [upgrade guide](docs/compatibility.md) to compare your own seeds, visible output and saves. Run `node tools/compare-diner.mjs` without dependencies for a scene with pedestrians and no event starts. After `npm ci`, run `node tools/compare-farwell.mjs` to compare with alpha.7. The generated suite checks log coverage over repeated and reordered reads, unkeyed checkpoint bytes against alpha.7 and independent keyed visits after a schedule edit.
 
 - The schedule properties compare recurring offsets to a tick scan, overnight ownership to independent day arithmetic and wrapped seasonal fades to absolute intervals. Generated seeks and restarts use hand-written alpha.1 schedules as their reference. The browser suite also checks the after-hours example across New Year and a reload.
 - The [calendar tests](stress/calendar.test.js) check overlapping views against a sorted list of starts and Detroit departures against a UTC minute scan using the 2026 offset changes.
