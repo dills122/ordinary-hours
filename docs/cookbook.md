@@ -133,13 +133,12 @@ The type arguments describe state, signals and event data. Change `'west'` in th
 
 ## Type a reusable world definition
 
-For an inline definition, let TypeScript infer the fields from `initial` and `signals`. If you supply explicit types, those two options are still optional in `WorldOptions`. Omitting one can leave you reading a missing property even under `strict`. When your scene needs both, require them on the definition you share.
+For an inline definition, let TypeScript infer the fields from `initial` and `signals`. For a definition you share, use `WorldOptions` or `OpenWorldOptions`. The 1.0 declarations check each option separately. A shop that promises a lamp count needs `initial`. A shop that promises a light reading needs `signals`.
 
 ```ts
 import { createWorld, type WorldOptions } from 'ordinary-hours'
 
-type Shop = WorldOptions<{ lamps: number }, { lit: boolean }>
-type WindowScene = Shop & Required<Pick<Shop, 'initial' | 'signals'>>
+type WindowScene = WorldOptions<{ lamps: number }, { lit: boolean }>
 
 const definition: WindowScene = {
   seed: 'Brass', epoch: 0,
@@ -151,7 +150,9 @@ console.log(frame.state.lamps, frame.signals.lit)
 // => 2 true
 ```
 
-Delete either line defining `initial` or `signals` to see the compiler catch the omission.
+With the 1.0 declarations, delete either provider to see the compiler catch the omission. A type with only optional fields, such as `{ lamps?: number }`, accepts the empty default.
+
+**Still pinned to RC1?** Its declarations allow either omission. Use `WindowScene & Required<Pick<WindowScene, 'initial' | 'signals'>>` as the type of `definition` to require both in this example.
 
 ## Diagnose a skipped departure
 

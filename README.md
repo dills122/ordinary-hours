@@ -455,7 +455,7 @@ Give a saved world a new revision when changing duration logic. A selector has a
 
 ### TypeScript in a host
 
-Explicit types alone do not initialize a world. In RC1, omitting `initial` or `signals` still compiles even if the corresponding type requires fields. Prefer inference or [require both on your shared definition](docs/cookbook.md#type-a-reusable-world-definition).
+Explicit types alone do not initialize a world. The 1.0 declarations require `initial` when state needs fields and `signals` when the signal result needs fields. The published RC1 compiler types still allow omissions. See the [shared definition recipe and RC1 guard](docs/cookbook.md#type-a-reusable-world-definition).
 
 - State and signals usually follow from `initial` and `signals`. Use `createWorld<State, Signals, Data>` or `openWorld<State, Signals, Data>` for a planned payload, as above. If a rule builds its payload, a return type such as `data({ pick }): Guest` can supply it instead. Unspecified payloads default to `unknown`. Check for `null` on events and for `undefined` on unsupplied scheduled data.
 - Standalone callbacks can import `DurationContext<Cafe, Guest>`, `NextOptions<Guest>` and `WorldEvent<Guest>` as types. The package supports strict NodeNext and bundler projects without separate type packages.

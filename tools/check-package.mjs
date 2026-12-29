@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { checkRepository } from './release.mjs'
 import { checkPublicApi } from './public-api.mjs'
 import { checkGuideLinks, guideExamples, guides } from './author-guide.mjs'
+import { providerMatrix } from './consumer-matrix.mjs'
 
 // Build first, then exercise exactly the files a package consumer receives.
 // The scratch project has no access to the checkout's node_modules.
@@ -77,6 +78,7 @@ try {
     if (ext === '.d.ts') assert.equal(built, await readFile(join(root, 'src/index.d.ts'), 'utf8'))
   }
   await copyFile('tools/consumer.mts', join(dir, 'consumer.mts'))
+  await copyFile('tools/consumer-providers.mts', join(dir, 'consumer-providers.mts'))
   await copyFile('tools/consumer-kit.mts', join(dir, 'consumer-kit.mts'))
   // Mirror a pinned npm alias without contacting the registry.
   await cp('node_modules/ordinary-hours-alpha7', join(dir, 'node_modules/ordinary-hours-pinned'), { recursive: true })
@@ -90,9 +92,15 @@ try {
   const portable = [...strict, '--lib', 'ES2022']
   try {
     run([...strict, '--lib', 'ES2022,DOM', '--module', 'NodeNext', '--noEmitOnError', ...typed])
-    run([...portable, '--module', 'NodeNext', '--noEmitOnError', 'consumer.mts', 'consumer-comparison.mts'])
+    run([...portable, '--module', 'NodeNext', '--noEmitOnError',
+      'consumer.mts', 'consumer-comparison.mts', 'consumer-providers.mts'])
+    // Strict mode alone must reject explicit undefined as well as missing providers.
+    await writeFile(join(dir, 'matrix.mts'), providerMatrix(false))
+    run([tsc, '--strict', '--target', 'ES2022', '--lib', 'ES2022', '--module', 'NodeNext',
+      '--noEmit', 'consumer-providers.mts', 'matrix.mts'])
+    await writeFile(join(dir, 'matrix.mts'), providerMatrix(true))
     run([...portable, '--module', 'ESNext', '--moduleResolution', 'bundler', '--noEmit',
-      'consumer.mts', 'consumer-kit.mts', 'consumer-comparison.mts'])
+      'consumer.mts', 'consumer-kit.mts', 'consumer-comparison.mts', 'consumer-providers.mts', 'matrix.mts'])
   } catch (error) {
     console.error(error.stdout)
     throw error
@@ -101,6 +109,7 @@ try {
     if (typed.includes(name + '.mts')) assert.equal(run([name + '.mjs']).trim(), expected, name)
   }
   run(['consumer.mjs'])
+  run(['consumer-providers.mjs'])
   run(['consumer-comparison.mjs'])
   // Give the same consumer a private copy with two incompatible edits. Verify
   // the compiler catches both even if someone approves a new API report.

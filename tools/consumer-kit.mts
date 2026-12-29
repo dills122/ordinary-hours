@@ -23,3 +23,11 @@ for (const api of apis) {
 OrdinaryHours.missingMethod()
 // @ts-expect-error the classic alias has the same typed API
 LivingTimeline.createWorld({ epoch: 'yesterday' })
+// @ts-expect-error the module requires state even if it has no signals
+kit.createWorld<{ count: number }>({ epoch: 0 })
+// @ts-expect-error the legacy module must require a signal callback
+legacy.createWorld<{}, { ready: boolean }>({ epoch: 0 })
+// @ts-expect-error the classic global requires fields on first visits
+OrdinaryHours.openWorld<{ count: number }>({ checkpoints: { key: 'birds', revision: '1' } })
+// @ts-expect-error the classic alias also requires a signal callback
+LivingTimeline.createWorld<{}, { ready: boolean }>({ epoch: 0 })
