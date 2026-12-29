@@ -29,17 +29,33 @@ PW_ENGINE=webkit npm run test:browser
 | Command | What it checks |
 | --- | --- |
 | `npm test` | Time boundaries, deterministic replay, instance isolation, scene examples, malformed input, portable checkpoints, cancellation and step limits |
-| `npm run test:models` | Generated command sequences for the port, visitor storage, mailbox, resident visits, activity handoffs and daily host history |
+| `npm run test:models` | Generated command sequences for the port, visitor storage, mailbox, resident visits, activity handoffs, daily host history, repeated migrations and competing tabs |
 | `npm run test:generated` | Runs the models plus properties for malformed inputs, interpolation, schedules, traces, checkpoints and compatibility with pinned releases. The default is 300 cases per property |
+| `npm run test:deep` | Repeats the generated suite with three fixed seeds and 1,000 cases per property per seed. Stops on the first failing seed |
 | `npm run test:storage` | Concurrent fallback calls, failed writes, schema conflicts, unavailable storage, first visits, damaged records, out-of-order writes, retention and revision changes |
 | `npm run test:soak` | Each example advances through 3,650 days and 50,000 further frame reads, then rewinds and replays |
-| `npm run test:browser` | Six simultaneous tabs, restart with a persistent profile, tab isolation, reset, stale handles, storage failure, Node/browser agreement and checkpoint reloads |
+| `npm run test:browser` | Six simultaneous tabs, competing game saves, restart with a persistent profile, tab isolation, reset, stale handles, storage failure, Node/browser agreement and checkpoint reloads |
 | `npm run test:package` | Upgrade a disposable npm consumer offline from a local repack of alpha.4, reinstall from the updated lockfile with `npm ci`, replay a save across midnight and a rewind, check the kit license and aliases, compile strict NodeNext and bundler TypeScript consumers, and run the Node consumer |
 | `npm run test:archive -- ./ordinary-hours-0.3.0-alpha.8.tgz` | Check an already packed archive and both browser filenames without rebuilding |
 
 `npm run test:release` builds the ES module and classic script, compares module output with source and opens the jam starter offline in Chromium. The upgrade test loads the actual alpha.1 starter on a fixed clock, swaps only the runtime, upgrades the starter, reloads it, then returns to alpha.1. It compares the visitor seed and displayed frame throughout.
 
 The [npm consumer](tools/consumer.mts) checks inferred and explicit payloads, nested reads, duration selectors, filters, handoffs and daily records. Negative examples must fail type checking. The [kit consumer](tools/consumer-kit.mts) uses both offline module names and both global declarations together. The checks use `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess` and `verbatimModuleSyntax` with only the ES2022 library.
+
+### Exercise failures and recovery
+
+Run `npm run test:deep` before a release for a longer pass over all the generated tests. This uses seeds `424242`, `-179127` and `987654321` in separate processes. At 54 properties the default run generates 162,000 cases. Change the size with `FC_RUNS=5000 npm run test:deep`. Use a single test file for [replaying a failure](#run-and-replay-the-state-machines). The ordinary `npm run check` includes the same properties at the shorter default and checks the real browsers and package separately.
+
+To focus on the seven recovery properties, run
+
+```sh
+FC_SEED=424242 FC_RUNS=1000 node --test stress/async-replay.test.js stress/rollback.test.js stress/migration-machine.test.js stress/tabs-machine.test.js
+```
+
+- [Batched reads](stress/async-replay.test.js) overlap a frame and a log query. A list of expected ticks predicts every batch boundary as passengers finish walks, the gate opens and the passengers take seats. Abort even at the final progress report, throw from the progress callback or run out of steps. Check the previous save, next forecast and ability to record another action.
+- [Rollback fuzzing](stress/rollback.test.js) changes player input prefixes, nests unrepresentable values inside payloads and interrupts cancellation after an action has already edited the world. A rejected action must leave its ID available and preserve queued events.
+- [Repeated migration](stress/migration-machine.test.js) tracks ticket times and the revision governing each start. It checks that a migration keeps active durations, preserves later deeds and applies new rules to pending starts through rewinds, save eviction and reloads.
+- [Competing tabs](stress/tabs-machine.test.js) race two writers in a fresh in-memory IndexedDB instance per case. Either may win. A separate reader must see only the winning branch and its deliveries. The [browser suite](stress/browser.test.js) repeats the conflict in two pages and reloads the losing tab against real IndexedDB.
 
 ### Run and replay the state machines
 
