@@ -51,10 +51,24 @@ const sky = signals.daylight ? 'Day' : 'Night'
 const boat = active.find(event => event.type === 'ferry')
 const scene = boat ? `${sky} · ${state.hull} ferry ${Math.round(boat.progress * 100)}% across` : sky
 console.log(scene) // Day · blue ferry 50% across
-if (typeof document !== 'undefined') document.getElementById('data').textContent = scene
+const panel = typeof document === 'undefined' ? null : document.getElementById('data')
+if (panel) panel.textContent = scene
 ```
 
 Reload at the same noon to get the same hull and position. Try `13 * HOUR` and the crossing has finished. In a canvas renderer, fill the sky from `signals.daylight`, set the hull color from `state.hull` and draw the boat at `boat.progress * canvas.width` while it's active.
+
+### Which call answers my question?
+
+Use **integer milliseconds** for world time. Here `epoch: 0` makes noon `12 * HOUR`. With a calendar epoch, ask for `harbour.epoch + 12 * HOUR` instead. Calling `at()` without a time reads the clock, which defaults to `Date.now()`.
+
+| Question | Call | Result in the ferry example |
+| --- | --- | --- |
+| What's visible at noon? | `harbour.at(12 * HOUR).active` | One crossing, halfway across. |
+| What started between noon and 1 pm? | `harbour.events(12 * HOUR, 13 * HOUR)` | An empty array. The ferry left at 11. |
+| When is the next ferry after noon? | After sampling noon, call `harbour.next('ferry', { within: 24 * HOUR })` | Tomorrow at 11. The forecast leaves the live frame at noon. |
+| Why did a rule skip a start? | `harbour.trace(11 * HOUR, 12 * HOUR).entries` | Here the start was accepted. For a conditional rule, check its outcome. |
+
+For your own daily simulation, [`createHistory`](#keep-a-bounded-history-for-a-host-simulation) has a different unit. `history.at(2)` reads **day 2**. `harbour.at(2)` reads **2 milliseconds** after time zero.
 
 For a browser without a build step, copy `dist/ordinary-hours.global.js` and use `OrdinaryHours`. The browser module is `dist/ordinary-hours.js`. See [schedule helpers](#optional-schedule-helpers) for overnight shifts and [changes](CHANGELOG.md) for compatibility.
 
@@ -88,13 +102,17 @@ npm test
 
 For the full suite, run `npm ci` and `npx playwright install chromium` before `npm run check`. See [testing](TESTING.md). For an existing painting, follow the [upgrade and rollback checklist](docs/upgrading.md) and [compare versions](docs/compatibility.md) before switching.
 
+For the road to 1.0, see the [proposed compatibility policy](docs/compatibility-policy.md) and [authoring review](docs/authoring-review.md).
+
 Starting with alpha.9, the npm package includes a [typed comparison helper for Node](docs/compatibility.md#compare-two-packages-in-a-separate-project). Import `compare` from `ordinary-hours/testing` to check the objects your painting draws, including after a save and reload.
 
 Copy `src/` into a project and import `src/index.js` as an ES module. It uses standard JavaScript and `structuredClone`. TypeScript declarations are included. The demo command uses Node APIs.
 
 ## Choose how a visitor returns
 
-If the piece is quick to replay from a known epoch, remember just its seed with `openSeed`. For a personal starting date or a costly catch-up, [resume with checkpoints](#resume-a-long-running-painting) using `openWorld`. If your own code already simulates each day, [keep its model and recent daily records](#keep-a-bounded-history-for-a-host-simulation) with `createHistory`.
+In a browser, use `openSeed` to remember just a seed when replay from a known epoch is cheap. For a personal starting date or a costly catch-up, [resume with checkpoints](#resume-a-long-running-painting) using `openWorld`. It can remember a seed for you. Both helpers require a browser window.
+
+In Node or a browser, use `createWorld` with an explicit `epoch` and optional [manual saves](#ship-a-checkpoint-with-a-shared-piece). If your own code already simulates each day, [keep its model and recent daily records](#keep-a-bounded-history-for-a-host-simulation) with `createHistory`.
 
 | Experience | How to choose the seed |
 | --- | --- |
@@ -562,6 +580,10 @@ const log = await world.eventsAsync(Math.max(world.epoch, now - DAY), now, optio
 ```
 
 These reads yield between batches. The default batch size is 1,000 steps and the default total budget is `maxSteps`. The budget covers **all** batches. Cancellation or exhaustion rejects the promise without installing a partial cursor. Continue using `world.at()` for normal playback. A single slow callback still runs synchronously.
+
+**In the checkout after alpha.9**, the newest successful frame request wins, including an intentional rewind. An older `atAsync` can still return its own frame. It cannot replace a newer completed `at` or `atAsync` frame, advance the input boundary or trigger an automatic save. Ignore outdated results in your renderer or abort the old request. Wait for pending reads to settle before calling `record`.
+
+The original signal is checked through publication, including after the last progress report and when reading an empty log. Aborting before publication rejects with the signal's reason. Reading an event log never selects the live frame.
 
 ### Ship a checkpoint with a shared piece
 

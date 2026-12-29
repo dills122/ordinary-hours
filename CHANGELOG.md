@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- Overlapping frame reads keep the most recently requested successful frame for forecasts, saves and future inputs. Older reads still return their own results. A later request can intentionally rewind.
+- Cancelling a batched read before publication now rejects with the original abort reason, including one-batch reads, the final progress callback and empty event logs.
+
 ## 0.3.0-alpha.9 · First visits and upgrade checks
 
 - A rejected `openWorld` no longer sets the first visit's start time. Existing epochs, seeds and save formats are unchanged.

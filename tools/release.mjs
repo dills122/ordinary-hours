@@ -4,12 +4,25 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+// Compare the numeric core only. A stable release outranks every prerelease
+// of the same core, and the next channel never moves latest.
+function releaseVersion(version) {
+  const match = typeof version === 'string' &&
+    /^(\d+)\.(\d+)\.(\d+)(?:-([\da-zA-Z-]+(?:\.[\da-zA-Z-]+)*))?$/.exec(version)
+  assert.ok(match, 'Invalid release version')
+  const core = match.slice(1, 4).map(Number)
+  const prerelease = match[4]
+  assert.ok(core.every((n, i) => Number.isSafeInteger(n) && String(n) === match[i + 1]) &&
+    !prerelease?.split('.').some(part => /^0\d+$/.test(part)), 'Invalid release version')
+  return { core, channel: prerelease ? 'next' : 'latest' }
+}
+
 // npm pack supplies normalized package metadata. Keep tag and file names safe
 // to pass between jobs, and require an exact changelog section for this version.
 export function releasePlan(archive, tag, changelog, registry, eventName) {
   const { name, version, filename, integrity } = archive
   assert.equal(name, 'ordinary-hours')
-  assert.match(version, /^\d+\.\d+\.\d+(?:-[\da-zA-Z-]+(?:\.[\da-zA-Z-]+)*)?$/)
+  const { core, channel } = releaseVersion(version)
   assert.equal(tag, 'v' + version, 'Tag must match the package version')
   assert.equal(filename, name + '-' + version + '.tgz')
   const section = changelog
@@ -28,14 +41,12 @@ export function releasePlan(archive, tag, changelog, registry, eventName) {
   if (existing) {
     assert.equal(existing.dist.integrity, integrity, 'The npm archive differs from this release')
   }
-  const channel = version.includes('-') ? 'next' : 'latest'
   const current = registry?.['dist-tags'].latest
-  if (!existing && channel === 'latest' && current) {
-    assert.match(current, /^\d+\.\d+\.\d+$/)
-    assert.ok(
-      version.localeCompare(current, 'en', { numeric: true }) > 0,
-      'Refusing to roll back latest'
-    )
+  if (!existing && channel === 'latest' && current !== undefined) {
+    const prior = releaseVersion(current)
+    const i = core.findIndex((n, index) => n !== prior.core[index])
+    assert.ok(i === -1 ? prior.channel === 'next' : core[i] > prior.core[i],
+      'Refusing to roll back latest')
   }
   return { filename, channel, publish: !existing, notes: '## ' + section.trim() + '\n' }
 }
@@ -44,6 +55,8 @@ export function checkRepository(manifest) {
   const project = 'https://github.com/dills122/ordinary-hours'
   assert.equal(manifest.repository.url, 'git+' + project + '.git', 'Unexpected npm source repository')
   assert.equal(manifest.homepage, project, 'Unexpected npm homepage')
+  assert.equal(manifest.publishConfig?.tag, releaseVersion(manifest.version).channel,
+    'Set publishConfig.tag to next for prereleases or latest for stable releases')
 }
 
 async function prepare() {

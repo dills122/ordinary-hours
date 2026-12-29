@@ -43,6 +43,34 @@ async function visit(page, key = 'garden', mode = 'persistent') {
   }, { key, mode, instant })
 }
 
+test('late and cancelled frames cannot evict the newest requested browser save', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const page = await tab(await route(await browser.newContext()))
+  const options = { seed: 'Bell', epoch: 0, dayLength: 10, rules: { bell: { at: 1 } },
+    checkpoints: { key: 'bell', revision: '1', keep: 1, interval: 1 } }
+  const result = await page.evaluate(async options => {
+    const { openWorld } = await import('/src/index.js')
+    const world = await openWorld(options)
+    const pending = world.atAsync(25, { batchSize: 2 })
+    world.at(15)
+    const late = await pending
+    const controller = new AbortController()
+    const cancelled = world.atAsync(35, { signal: controller.signal })
+    controller.abort()
+    return [late.time, await cancelled.then(() => 'resolved', error => error.name),
+      world.next('bell', { within: 10 }).start, await world.flush()]
+  }, options)
+  assert.deepEqual(result, [25, 'AbortError', 21, true])
+  await page.reload()
+  // Neither the future nor the aborted visit may displace the only checkpoint.
+  assert.equal(await page.evaluate(async options => {
+    const { openWorld } = await import('/src/index.js')
+    const world = await openWorld({ ...options, maxSteps: 1 })
+    return world.at(15).time
+  }, options), 15)
+})
+
 test('a rejected open before reload leaves the first visit for the corrected painting', async t => {
   const browser = await engine.launch(launchOptions)
   t.after(() => browser.close())
