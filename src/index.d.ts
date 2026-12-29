@@ -49,6 +49,18 @@ export interface WorldEvent<Data = unknown> {
   data: Data | null
 }
 export type ActiveEvent<D = unknown> = WorldEvent<D> & { progress: number }
+export interface EventDecision {
+  time: number
+  type: string
+  id: string
+  outcome: 'accepted' | 'cooldown' | 'chance' | 'keyedCooldown' | 'when'
+}
+export interface TimelineTrace<D = unknown> {
+  /** Events active at the lower bound, including timed starts at that instant. */
+  active: ActiveEvent<D>[]
+  entries: EventDecision[]
+  truncated: boolean
+}
 export interface Deed<D = unknown> {
   readonly id: string
   readonly type: string
@@ -188,6 +200,8 @@ export interface Timeline<S, Signals, D = unknown> extends World<S, Signals, D> 
   migrate<Old = unknown>(point: Checkpoint, options: { from: string, migrateState?: (state: Old) => S }): Checkpoint
   atAsync(time?: number, options?: ReplayOptions): Promise<Snapshot<S, Signals, D>>
   eventsAsync(from: number, to: number, options?: ReplayOptions): Promise<WorldEvent<D>[]>
+  /** Inspect a private replay. Up to limit decisions in [from, to), default 100. */
+  trace(from: number, to: number, options?: { limit?: number }): TimelineTrace<D>
   /** First accepted start in (last sampled time, last sampled time + within], or null. */
   next(type: string, options: { within: number }): WorldEvent<D> | null
   save(): Checkpoint
