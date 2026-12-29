@@ -10,6 +10,15 @@ Leave `latest` on the original alpha.4 until an explicit stable release decision
 
 For each new version, update the exact npm pin and jam ZIP link in the README. Keep earlier examples that demonstrate compatibility pinned to their named releases.
 
+## Before the first stable tag
+
+Track the decision in [#59](https://github.com/dills122/ordinary-hours/issues/59). Review the week of RC1 results, including skipped checks, saved return visits and the New Year transition. Investigate unexplained differences. If the runtime needs a fix, qualify a new candidate before promotion.
+
+1. Set the package and lockfile versions to `1.0.0` and select `latest`. Finalize the unreleased notes under `## 1.0.0`. Update the [install guide](README.md#install-ordinary-hours) and [upgrade paths](docs/upgrading.md#from-alpha-to-10), including the alias and offline ZIP. Remove trial-only directions. Keep RC1 and earlier examples available.
+2. Run the [full checks](TESTING.md) and a fresh deep run. For example, `DEEP_ROTATION=2001 FC_RUNS=5000 npm run test:deep` exercises more than a million cases at the current property count. Record the actual seeds and results. Compare the [API to RC1](docs/public-api.md#verify-the-first-stable-release). Review shipped code and declaration differences separately, including both browser aliases.
+3. Run the [browser and Node matrices](docs/runtime-matrix.md) and manually dispatch [Painting compatibility](.github/workflows/paintings.yml) on the final commit. Its automatic tag trigger covers RCs only. Inspect upgrade and rollback coverage for all 29 paintings.
+4. Rehearse on the same commit of `main` and inspect the archive as described below. Record the decision before pushing the stable tag. After publication, also test a plain `npm install ordinary-hours` in an empty project and confirm `next` has not moved.
+
 ## Rehearse
 
 Update the version in both package files and add an exact version heading with notes to [CHANGELOG.md](CHANGELOG.md). Review the install examples and [compatibility checks](TESTING.md). Use Node 24 and npm 11.21.3 for release preparation. The library still supports Node 20.11 and later.
@@ -18,9 +27,10 @@ Update the version in both package files and add an exact version heading with n
 npm ci
 npx playwright install chromium
 npm run check
-npm pack
-npm run test:archive -- ./ordinary-hours-1.0.0-rc.1.tgz
-npm publish ./ordinary-hours-1.0.0-rc.1.tgz --dry-run --ignore-scripts --tag next --access public
+archive=$(npm pack --silent)
+channel=$(node -p 'require("./package.json").publishConfig.tag')
+npm run test:archive -- "./$archive"
+npm publish "./$archive" --dry-run --ignore-scripts --tag "$channel" --access public
 ```
 
 After the release commit reaches the tip of `main`, run **Release Ordinary Hours** on `main`. Confirm `verify`, `prepare` and `rehearse` all passed. A run with skipped checks does not count. The workflow checks the package, release notes and registry, installs the exact tarball in an isolated TypeScript project, builds the offline kit from it, and checks all digests. For a new version it also runs [npm's dry run](https://docs.npmjs.com/cli/v11/commands/npm-publish/). Manual runs have read-only permissions and cannot upload to npm or create a GitHub release.
@@ -50,13 +60,18 @@ Recheck npm ownership and availability immediately before release. A missing reg
 
 ## Publish a version
 
-Pushing the matching version tag authorizes publication. For example, after checks pass on the intended commit of `main`, substitute the release version below.
+Pushing the matching version tag authorizes publication. After approval, set `REHEARSED_SHA` to the full commit ID from the successful main rehearsal. Stop if the branch has moved or the tag already exists.
 
 ```sh
-git switch main
-git pull --ff-only origin main
-git tag -a v1.0.0-rc.1 -m "Ordinary Hours v1.0.0-rc.1"
-git push origin refs/tags/v1.0.0-rc.1
+(
+  set -eu
+  git switch main
+  git pull --ff-only origin main
+  test "$(git rev-parse HEAD)" = "$REHEARSED_SHA"
+  tag="v$(node -p 'require("./package.json").version')"
+  git tag -a "$tag" -m "Ordinary Hours $tag"
+  git push origin "refs/tags/$tag"
+)
 ```
 
 [release.yml](.github/workflows/release.yml) requires a matching tag and the tip of main. Prereleases use `next` and a GitHub prerelease. Stable versions use `latest`. Only the npm upload job gets `id-token: write`. It verifies the archive and publishes without checking out the repository or installing dependencies. A read-only job confirms the SHA-512 integrity from npm. Only then does a separate GitHub job attach the same archive, browser builds, declarations, jam ZIP and checksums with the changelog entry.

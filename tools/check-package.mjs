@@ -27,7 +27,7 @@ try {
     'dist/ordinary-hours.global.js',
     'dist/ordinary-hours.global.d.ts', 'dist/living-timeline.global.d.ts',
     'dist/ordinary-hours.js', 'dist/ordinary-hours.d.ts', 'dist/living-timeline.global.js',
-    'dist/living-timeline.js', 'dist/living-timeline.d.ts', 'dist/world.js', 'dist/index.html',
+    'dist/living-timeline.js', 'dist/living-timeline.d.ts', 'dist/world.js', 'dist/index.html', 'dist/README.md',
     'examples/after-hours.js', 'examples/post-office.js', 'LICENSE', 'README.md', 'CHANGELOG.md', ...guides]) {
     assert.ok(files.includes(path), 'Missing ' + path)
   }
@@ -70,6 +70,7 @@ try {
   assert.ok(!metadata.private)
   assert.deepEqual(Object.keys(metadata.dependencies ?? {}), [])
   assert.deepEqual(await readFile(join(root, 'dist/LICENSE')), await readFile(join(root, 'LICENSE')))
+  assert.deepEqual(await readFile(join(root, 'dist/README.md')), await readFile('jam/README.md'))
   for (const ext of ['.js', '.global.js', '.d.ts']) {
     const built = await readFile(join(root, 'dist/ordinary-hours' + ext), 'utf8')
     assert.equal(built, await readFile(join(root, 'dist/living-timeline' + ext), 'utf8'))

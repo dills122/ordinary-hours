@@ -8,7 +8,7 @@ Pass a seed, a starting time and a few rules. Jump to any later instant, rewind 
 
 ## Install Ordinary Hours
 
-**Try the first 1.0 release candidate** in a new project or a copy of your painting. Pin the version and keep the lockfile. Leave published entries on their existing version.
+**Use RC1 for the examples below.** During the trial, a plain `npm install ordinary-hours` still gives new projects alpha.4. Pin RC1 in a new project or a copy of your painting and keep the lockfile.
 
 ```sh
 npm install --save-exact ordinary-hours@1.0.0-rc.1
@@ -16,6 +16,10 @@ npm ls ordinary-hours --depth=0
 ```
 
 **For offline use**, download the [1.0.0-rc.1 jam kit](https://github.com/dills122/ordinary-hours/releases/download/v1.0.0-rc.1/ordinary-hours-jam-kit-v1.0.0-rc.1.zip). Unzip it, open `index.html` and edit `world.js`.
+
+Keep the [offline guide](https://github.com/dills122/ordinary-hours/blob/main/jam/README.md) beside the RC1 files for a handoff example and storage tips. Give a new painting its own checkpoint key. Two copies opened in the same browser can share a seed even from different folders.
+
+**Already have a painting?** Leave the original jam edition pinned. Follow the [alpha and RC upgrade checklist](https://github.com/dills122/ordinary-hours/blob/main/docs/upgrading.md#from-alpha-to-10) to test a copy with existing seeds and saves.
 
 ### First painting
 
@@ -52,7 +56,7 @@ Reload at the same noon to get the same hull and position. Try `13 * HOUR` and t
 
 The examples use the Ordinary Hours name from alpha.4 onward. [Earlier kits](#existing-jam-release--living-timeline) use `LivingTimeline`.
 
-**TypeScript** declarations ship with the package. [Record a typed choice](docs/cookbook.md#record-a-choice-in-typescript) or try the [typed café](#choose-a-stay-and-forecast-one-residents-visit) for state, signals, payloads and browser builds.
+**TypeScript** declarations ship with the package. [Record a typed choice](docs/cookbook.md#record-a-choice-in-typescript), [type a reusable definition](docs/cookbook.md#type-a-reusable-world-definition) or try the [typed café](#choose-a-stay-and-forecast-one-residents-visit).
 
 ### Which call answers my question?
 
@@ -71,12 +75,13 @@ For a browser without a build step, copy `dist/ordinary-hours.global.js` and use
 
 ### Check your version
 
-**To try the newest prerelease**, use `next` in a scratch project. A plain `npm install ordinary-hours` in a new project follows `latest`. For this release candidate, `latest` stays on alpha.4. Prereleases advance `next`. Check the live tags before choosing a version.
+The default install follows `latest`. Previews use `next`. Both tags can move. Check npm before choosing a version.
 
 ```sh
 npm view ordinary-hours dist-tags --json
-npm install ordinary-hours@next
 ```
+
+**Once 1.0.0 is published**, pin it with `npm install --save-exact ordinary-hours@1.0.0` or get `ordinary-hours-jam-kit-v1.0.0.zip` from [Releases](https://github.com/dills122/ordinary-hours/releases). Check the version with `npm ls ordinary-hours --depth=0` or read the banner in your downloaded script.
 
 The [alpha.9 kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.9/ordinary-hours-jam-kit-v0.3.0-alpha.9.zip), [alpha.8 kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.8/ordinary-hours-jam-kit-v0.3.0-alpha.8.zip) and [earlier kits](https://github.com/dills122/ordinary-hours/releases) remain available.
 
@@ -110,7 +115,7 @@ npm test
 
 For the full suite, run `npm ci` and `npx playwright install chromium` before `npm run check`. See [testing](TESTING.md). For an existing painting, follow the [upgrade and rollback checklist](https://github.com/dills122/ordinary-hours/blob/main/docs/upgrading.md) and [compare versions](https://github.com/dills122/ordinary-hours/blob/main/docs/compatibility.md) before switching.
 
-For the road to 1.0, see the [proposed compatibility policy](https://github.com/dills122/ordinary-hours/blob/main/docs/compatibility-policy.md) and [authoring review](https://github.com/dills122/ordinary-hours/blob/main/docs/authoring-review.md).
+Read the [1.x compatibility policy](https://github.com/dills122/ordinary-hours/blob/main/docs/compatibility-policy.md) for the replay, save and API guarantees. See the [authoring review](https://github.com/dills122/ordinary-hours/blob/main/docs/authoring-review.md), [report a bug](https://github.com/dills122/ordinary-hours/blob/main/CONTRIBUTING.md#report-a-bug) or [contribute a change](https://github.com/dills122/ordinary-hours/blob/main/CONTRIBUTING.md#submit-a-change).
 
 Starting with alpha.9, the npm package includes a [typed comparison helper for Node](https://github.com/dills122/ordinary-hours/blob/main/docs/compatibility.md#compare-two-packages-in-a-separate-project). Import `compare` from `ordinary-hours/testing` to check the objects your painting draws, including after a save and reload.
 
@@ -349,6 +354,7 @@ console.log(again.at(22 * HOUR).state.delivery) // Meet me at the pier
 
 - `record(type, data = null, time = clock())` advances through the action and returns a detached `{ id, type, time, data }` entry. Use JSON data. A deed is an attempt. Chance, cooldown and `when` still apply, and rejected attempts stay in the log. The input supplies the payload directly. For guaranteed actions use a rule without filters.
 - Each attempt costs one replay step. Scheduled events at the same time run first, followed by deeds in recording order. Deed IDs use a separate sequence. You can append at the same instant. You cannot backdate before the furthest successful sample or an existing deed, even after rewinding. Wait for asynchronous reads before recording. A failed action leaves state and inputs unchanged.
+- The furthest sample belongs to the current world instance. A restored checkpoint carries the input log, but a new instance starts its own read history. To [keep previews read-only across visits](docs/cookbook.md#keep-previews-read-only-after-reload), save the furthest time in your host and sample it before allowing input.
 - In any `start` hook, `end(id)` immediately runs the active event's end hook once with its new end time. It returns false for a missing ID. The start log keeps the original planned end. `cancel(type, matches?)` removes queued starts of that type and returns the count. The optional synchronous predicate receives a copy of `{ type, time, data, duration }`. Active events, player inputs and plans for ungenerated days are unaffected.
 - Persist `world.deeds` and supply it as `createWorld({ ...definition, deeds })` for full replay. A checkpoint already includes the known log, even when saved during a rewind. For actions recorded since a save, pass the **whole** updated list alongside the checkpoint. A saved prefix must match. Restore on a fresh world before sampling. An incompatible extended checkpoint supplied to the constructor throws to protect the game.
 - With `openWorld`, recording queues an immediate IndexedDB write. Check `await world.flush()` before closing. A storage failure or conflicting write from a stale tab leaves that tab in memory mode. Prefer one writer. For games with their own saves, use `createWorld` and store the checkpoint atomically with the rest of the game.
@@ -448,6 +454,8 @@ The selector runs once per accepted start in each replay, after `when` and befor
 Give a saved world a new revision when changing duration logic. A selector has a distinct checkpoint definition from a number or range. [Migration](#upgrade-an-existing-save) preserves active finishes and explicit overrides. Pending visits without an override use the new rule when they start.
 
 ### TypeScript in a host
+
+Explicit types alone do not initialize a world. In RC1, omitting `initial` or `signals` still compiles even if the corresponding type requires fields. Prefer inference or [require both on your shared definition](docs/cookbook.md#type-a-reusable-world-definition).
 
 - State and signals usually follow from `initial` and `signals`. Use `createWorld<State, Signals, Data>` or `openWorld<State, Signals, Data>` for a planned payload, as above. If a rule builds its payload, a return type such as `data({ pick }): Guest` can supply it instead. Unspecified payloads default to `unknown`. Check for `null` on events and for `undefined` on unsupplied scheduled data.
 - Standalone callbacks can import `DurationContext<Cafe, Guest>`, `NextOptions<Guest>` and `WorldEvent<Guest>` as types. The package supports strict NodeNext and bundler projects without separate type packages.
