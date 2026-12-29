@@ -43,6 +43,97 @@ async function visit(page, key = 'garden', mode = 'persistent') {
   }, { key, mode, instant })
 }
 
+test('interrupted actions retry at the saved tick without replacing a competing tab', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const context = await route(await browser.newContext())
+  const page = await tab(context), other = await tab(context)
+  for (const fault of ['abort', 'quota']) {
+    const key = 'retry/' + fault
+    const mount = (page, clock) => page.evaluate(async ({ key, clock }) => {
+      const { openWorld } = await import('/src/index.js')
+      window.openBook = deeds => openWorld({
+        clock: () => clock, deeds, checkpoints: { key, revision: '1', keep: 1 },
+        initial: { entries: [] }, rules: {
+          sign: { start({ state, event }) { state.entries.push(event.data) } }
+        }
+      })
+      const book = await window.openBook()
+      return [book.seed, book.epoch, book.deeds.map(d => d.data)]
+    }, { key, clock })
+
+    const [seed] = await mount(page, 10)
+    const interrupted = await page.evaluate(async fault => {
+      const book = await window.openBook()
+      book.record('sign', 'first', 12)
+      if (!await book.flush()) throw Error('Missing initial save')
+      const put = IDBObjectStore.prototype.put
+      let reached = false
+      try {
+        IDBObjectStore.prototype.put = function (...args) {
+          reached = true
+          if (fault === 'quota') throw new DOMException('Full', 'QuotaExceededError')
+          const request = put.apply(this, args)
+          // The put succeeded, but its transaction still has to commit.
+          request.addEventListener('success', () => this.transaction.abort())
+          return request
+        }
+        book.record('sign', 'offline', 12)
+        const saved = await book.flush()
+        window.retryDeeds = book.deeds
+        return [reached, saved, book.persistence, book.at(12).state.entries]
+      } finally { IDBObjectStore.prototype.put = put }
+    }, fault)
+    assert.deepEqual(interrupted, [true, false, 'memory', ['first', 'offline']])
+    assert.deepEqual(await mount(other, 20), [seed, 10, ['first']])
+
+    // The second tab may extend the durable prefix between opening the
+    // retry and writing it. The transaction must recheck the winning branch.
+    await page.evaluate(async () => { window.retryBook = await window.openBook(window.retryDeeds) })
+    if (fault === 'quota') {
+      assert.equal(await other.evaluate(async () => {
+        const rival = await window.openBook()
+        rival.record('sign', 'rival', 12)
+        return rival.flush()
+      }), true)
+    }
+    const result = await page.evaluate(async () => {
+      const entries = window.retryBook.at(12).state.entries
+      return [entries, await window.retryBook.flush(), window.retryBook.persistence]
+    })
+    assert.deepEqual(result, [['first', 'offline'], fault === 'abort', fault === 'abort' ? 'indexeddb' : 'memory'])
+    await page.reload()
+    assert.deepEqual(await mount(page, 30), [seed, 10, ['first', fault === 'abort' ? 'offline' : 'rival']])
+  }
+})
+
+test('a blocked seed clear cannot erase a visit when the real connection arrives late', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const page = await tab(await route(await browser.newContext()))
+  const before = await visit(page, 'late-clear')
+  assert.equal(before.mode, 'persistent')
+  const result = await page.evaluate(async () => {
+    const open = indexedDB.open
+    let late
+    indexedDB.open = function (...args) {
+      const request = open.apply(this, args)
+      // Inject just the notification. Let the browser complete the open.
+      late = new Promise(resolve => request.addEventListener('success', resolve))
+      queueMicrotask(() => request.dispatchEvent(new Event('blocked')))
+      return request
+    }
+    try {
+      const status = await window.handle.clear().then(() => 'cleared', () => 'rejected')
+      await late
+      return status
+    } finally { delete indexedDB.open }
+  })
+  assert.equal(result, 'rejected')
+  await page.reload()
+  assert.deepEqual(await visit(page, 'late-clear'), before)
+})
+
 test('late and cancelled frames cannot evict the newest requested browser save', async t => {
   const browser = await engine.launch(launchOptions)
   t.after(() => browser.close())
