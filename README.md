@@ -4,7 +4,13 @@
 
 Pass a seed, a starting time and a few rules. Jump to any later instant, rewind or reload and get the same picture. The engine has no runtime dependencies. It runs in modern browsers and Node 20.11+.
 
-Alpha.7 adds [per-resident cooldowns and selective reads](#share-a-rule-across-a-town).
+| What are you making? | Start here | Earliest compatible runtime |
+| --- | --- | --- |
+| A first painting | [Draw one seeded frame](#first-painting) with `createWorld` and `at`. | alpha.1 |
+| A world visitors return to | [Choose what to remember](#choose-how-a-visitor-returns) and [try a reload](#try-a-reload). | alpha.1 for seeds, alpha.2 for checkpoints, alpha.3 for host history |
+| An interactive town | [Share a rule across residents](#share-a-rule-across-a-town), record a choice and forecast the next visit. | alpha.7 |
+
+The examples use the Ordinary Hours name from alpha.4 onward. [Earlier kits](#existing-jam-release--living-timeline) use `LivingTimeline`.
 
 ## Install the alpha.7 prerelease
 
@@ -16,19 +22,31 @@ npm install --save-exact ordinary-hours@0.3.0-alpha.7
 
 The [offline jam kit](https://github.com/dills122/living-timeline/releases/download/v0.3.0-alpha.7/ordinary-hours-jam-kit-v0.3.0-alpha.7.zip) works without npm. Unzip it, open `index.html` and edit `world.js`.
 
-Use ES modules in Node or a bundler. This shop closes at 21:00, stays closed across midnight and reopens at 07:00.
+### First painting
+
+After installing the package, save this as `ferry.mjs` and run `node ferry.mjs`. In a copy of the offline kit, replace `world.js` with the same code, changing the import to `const { createWorld, HOUR } = OrdinaryHours`. Open `index.html` to see the result in the starter's data panel.
 
 ```js
-import { createWorld, overnight, HOUR, DAY } from 'ordinary-hours'
+import { createWorld, HOUR } from 'ordinary-hours'
 
-const shop = createWorld({
-  seed: 'Library', epoch: 0,
-  rules: { closed: overnight(21 * HOUR, 7 * HOUR) }
+const harbour = createWorld({
+  seed: 'Pier', epoch: 0,
+  initial: ({ pick }) => ({ hull: pick('paint', ['blue', 'green', 'red']) }),
+  rules: { ferry: { at: 11 * HOUR, duration: 2 * HOUR } },
+  signals: ({ dayProgress }) => ({ daylight: dayProgress >= 0.25 && dayProgress < 0.75 })
 })
-console.log(shop.at(DAY).active[0].progress) // 0.3
+
+const { state, active, signals } = harbour.at(12 * HOUR)
+const sky = signals.daylight ? 'Day' : 'Night'
+const boat = active.find(event => event.type === 'ferry')
+const scene = boat ? `${sky} · ${state.hull} ferry ${Math.round(boat.progress * 100)}% across` : sky
+console.log(scene) // Day · blue ferry 50% across
+if (typeof document !== 'undefined') document.getElementById('data').textContent = scene
 ```
 
-For a browser without a build step, copy `dist/ordinary-hours.global.js` and use `OrdinaryHours`. The browser module is `dist/ordinary-hours.js`. See [schedule helpers](#optional-schedule-helpers) for the new APIs and [changes](CHANGELOG.md) for compatibility.
+Reload at the same noon to get the same hull and position. Try `13 * HOUR` and the crossing has finished. In a canvas renderer, fill the sky from `signals.daylight`, set the hull color from `state.hull` and draw the boat at `boat.progress * canvas.width` while it's active.
+
+For a browser without a build step, copy `dist/ordinary-hours.global.js` and use `OrdinaryHours`. The browser module is `dist/ordinary-hours.js`. See [schedule helpers](#optional-schedule-helpers) for overnight shifts and [changes](CHANGELOG.md) for compatibility.
 
 ## Existing jam release · Living Timeline
 
@@ -57,9 +75,11 @@ node examples/inspect.js relay South 2026-01-01T00:34:00Z
 npm test
 ```
 
-Copy `src/` into a project and import `src/index.js` as an ES module. It uses standard JavaScript and `structuredClone`. TypeScript declarations are included. The demo command is the only part of the examples that uses Node APIs.
+Copy `src/` into a project and import `src/index.js` as an ES module. It uses standard JavaScript and `structuredClone`. TypeScript declarations are included. The demo command uses Node APIs.
 
 ## Choose how a visitor returns
+
+If the piece is quick to replay from a known epoch, remember just its seed with `openSeed`. For a personal starting date or a costly catch-up, [resume with checkpoints](#resume-a-long-running-painting) using `openWorld`. If your own code already simulates each day, [keep its model and recent daily records](#keep-a-bounded-history-for-a-host-simulation) with `createHistory`.
 
 | Experience | How to choose the seed |
 | --- | --- |
@@ -87,6 +107,29 @@ Use a unique, stable key per painting. Everyone returning to the same world need
 - Session mode uses `sessionStorage`. It survives reloads. Independent tabs have separate sessions. A duplicated tab may inherit a copy of its opener's session.
 - If reading or saving is unavailable, `visit.mode` is `'memory'`. The seed lasts only in this loaded module. A piece can use that value to explain the limitation to the visitor.
 - The seed reconstructs the timeline at the current clock time. It does not pause the world, save player input or synchronize across devices.
+
+### Try a reload
+
+Use a copy of the kit on a stable origin. For example, run `python3 -m http.server 8080 --bind 127.0.0.1` in the kit folder and open `http://127.0.0.1:8080`. Replace `world.js` with this script and reload. The first ferry departs when this visitor arrives, then once every 24 hours.
+
+```js
+async function visitHarbour() {
+  const world = await OrdinaryHours.openWorld({
+    checkpoints: { key: 'jam/ferry', revision: '1' },
+    initial: { trips: 0 },
+    rules: { ferry: { at: 0, start({ state }) { state.trips++ } } }
+  })
+  const frame = await world.atAsync(Date.now())
+  document.getElementById('seed').textContent = world.seed
+  document.getElementById('data').textContent = `Departures · ${frame.state.trips}`
+  document.getElementById('storage').textContent = await world.flush() ? 'Saved' : 'Page memory only'
+}
+visitHarbour().catch(console.error)
+```
+
+On a fresh visit expect **Departures · 1**. After **Saved** appears, reload immediately and check that the seed and count match. If storage is unavailable, the page still runs and shows **Page memory only**. A reload can start a fresh world.
+
+Keep the origin and key stable. Change the revision when the rules change. For player progress, keep the original save and [migrate it](#upgrade-an-existing-save) deliberately. Only [restore checkpoints](#check-a-saved-world) from a trusted source.
 
 ## Write a world
 
@@ -225,24 +268,35 @@ Existing definitions without actions or migrations continue writing the original
 
 ## Share a rule across a town
 
-Each resident can visit once every two days. A closed door rejects a visit and leaves that resident's timer untouched.
+Each resident can visit once every two days. May is away on day zero. The player brings her home the next morning, while the other residents are still on cooldown. Run this as an ES module with alpha.7 or newer.
 
 ```js
+import { createWorld, DAY, HOUR } from 'ordinary-hours'
+
 const street = createWorld({
   seed: 'harbour', epoch: 0,
-  initial: { people: { May: { home: true }, Otto: { home: true }, Len: { home: true } } },
+  initial: { people: { May: { home: false }, Otto: { home: true }, Len: { home: true } } },
   plan({ state, after }) {
     for (const who of Object.keys(state.people)) after('visit', 9 * HOUR, { who })
   },
   rules: {
+    returnHome: { start({ state, event }) { state.people[event.data.who].home = true } },
     visit: {
       cooldown: { every: 2 * DAY, by: ({ data }) => data.who },
       when: ({ read, data }) => read('people', data.who, 'home') === true
     }
   }
 })
-console.log(street.events(0, 6 * DAY).length) // 9 visits, three per resident
+const morning = DAY + 8 * HOUR
+street.record('returnHome', { who: 'May' }, morning)
+street.at(morning)
+console.log(street.next('visit', { within: HOUR })?.data.who) // May
+const log = await street.eventsAsync(0, 3 * DAY, { batchSize: 8, budget: 20 })
+console.log(log.filter(event => event.type === 'visit').map(event => event.data.who).join(', '))
+// Otto, Len, May, Otto, Len
 ```
+
+Try `when: ({ state, data }) => state.people[data.who].home === true`. It produces the same five visits but copies the entire population for each predicate call. Selective reads keep that cost down in a busy town. The log query above yields after eight steps and stops with an error if the total exceeds 20. [Estimate the work](#scope-and-cost) before scaling up.
 
 - **Selecting state.** In `when` and `data`, `read(...path)` follows own properties using strings or integer indexes. Missing fields yield `undefined`. Objects and arrays are detached copies. Each call reads the current world independently of edits to a callback's local copy. Keep paths narrow in busy rules. Destructuring `state` still creates a full private copy, even if you access just one field. Accessing `active` copies the visible events.
 - **Choosing a key.** `every` is a positive integer in milliseconds. `by({ type, time, data })` runs synchronously on a detached payload after chance and data generation, before `when`. Return a stable nonempty string or safe integer. Numeric and string keys are distinct. Only accepted starts advance the timer. Attempts at the same instant follow normal event order. Integer cooldowns still apply to the entire rule.
