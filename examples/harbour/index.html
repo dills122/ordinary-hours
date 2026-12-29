@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101219">
+  <title>Little Harbour · Ordinary Hours Playground</title>
+  <meta name="description" content="Scrub through a day at Little Harbour, change the fog and ferry schedule, and inspect a seeded world in the official Ordinary Hours playground.">
+  <meta property="og:title" content="Little Harbour · Ordinary Hours Playground">
+  <meta property="og:description" content="Rewind a ferry crossing, clear the fog and watch the day unfold differently.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://dills122.github.io/ordinary-hours/">
+  <meta property="og:image" content="https://dills122.github.io/ordinary-hours/sunset.png">
+  <meta property="og:image:alt" content="A ferry midway between a striped lighthouse and a village at sunset">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 32'%3E%3Cpath fill='%23ffb477' d='M6 16V10h3V7h3V4h12v3h3v3h3v6z'/%3E%3Cpath fill='%23eb8067' d='M1 18h34v3H1zM5 23h26v2H5zm6 4h14v2H11z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+      <symbol id="shuffle" viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2q2 0 4-3m6-7q1-2 3-2h3m-3-3 3 3-3 3"/></symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></symbol>
+      <symbol id="collapse" viewBox="0 0 24 24"><path d="M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6"/></symbol>
+      <symbol id="start" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8Z" fill="currentColor"/></symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+      <symbol id="skip" viewBox="0 0 24 24"><path d="m5 5 10 7L5 19Z" fill="currentColor"/><path d="M19 5v14" stroke-width="2.6"/></symbol>
+      <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="resetIcon" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 8"/></symbol>
+      <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+      <symbol id="ferryIcon" viewBox="0 0 24 24"><path d="M2 12h20l-4 5H5zm4 0V7h11v5M9 7V4h5v3M2 20q2 2 5 0 2 2 5 0 2 2 5 0 3 2 5 0"/></symbol>
+      <symbol id="lightIcon" viewBox="0 0 24 24"><path d="M7 21 10 10h4l3 11m-12 0h14M8 10h8m-7 0V5h6v5M8 5l4-3 4 3m-8 13 7-3M5 7H2m17 0h3"/></symbol>
+      <symbol id="gullsIcon" viewBox="0 0 24 24"><path d="M1 11q6-2 10 6 1-7 10-8M7 5q4 0 6 4 2-4 7-5"/></symbol>
+      <symbol id="fogIcon" viewBox="0 0 24 24"><path d="M5 6h12M2 10h20M5 14h15M3 18h11"/></symbol>
+      <symbol id="sprout" viewBox="0 0 24 24"><path d="M12 21v-6C5 15 3 12 3 8q9 0 9 7Zm0 1v-9q0-10 9-10 0 9-9 9M7 21h10"/></symbol>
+      <symbol id="git" viewBox="0 0 24 24"><path d="M9 22v-4l.6-1.6C4.3 15.7 3 13 3 10a6 6 0 0 1 1.8-4.2C4 4 4.8 2 4.8 2c1.9 0 3.4.9 4.1 1.5a12 12 0 0 1 6.2 0C16.4 2.5 18 2 19.2 2c0 0 .8 2 0 3.8A6 6 0 0 1 21 10c0 3-1.3 5.7-6.6 6.4L15 18v4M9 20c-6 2-5-4-8-4"/></symbol>
+    </defs>
+  </svg>
+
+  <header><div class="wrap">
+    <div class="brand">
+      <svg width="36" height="32" viewBox="0 0 36 32" aria-hidden="true" shape-rendering="crispEdges">
+        <path fill="#ffba77" d="M6 16V10h3V7h3V4h12v3h3v3h3v6z"/>
+        <path fill="#ff955f" d="M6 13h24v3H6zM1 18h34v3H1z"/>
+        <path fill="#eb8067" d="M5 23h22v2H5zm24 0h3v2h-3z"/>
+        <path fill="#bf7687" d="M11 27h14v2H11z"/>
+      </svg>
+      Ordinary Hours <span>Playground</span>
+    </div>
+    <nav aria-label="Resources">
+      <button type="button" id="help"><svg><use href="#book"/></svg>How it works</button>
+      <a href="https://github.com/dills122/ordinary-hours" title="Ordinary Hours on GitHub" aria-label="Ordinary Hours on GitHub"><svg><use href="#git"/></svg><span>GitHub</span><svg class="tiny"><use href="#arrow"/></svg></a>
+    </nav>
+  </div></header>
+
+  <main class="wrap">
+    <div class="heading">
+      <div>
+        <h1>Little Harbour</h1>
+        <p>Scrub through a day, change the rules, and replay the same seed.</p>
+      </div>
+      <div class="seed">
+        <label for="seed"><svg><use href="#sprout"/></svg>Seed</label>
+        <input id="seed" autocomplete="off" spellcheck="false" maxlength="32" value="Driftwood">
+        <button type="button" id="shuffleSeed" title="Shuffle seed" aria-label="Shuffle seed"><svg><use href="#shuffle"/></svg></button>
+      </div>
+    </div>
+
+    <section class="panel player" aria-label="Harbour player" id="player">
+      <div class="scene">
+        <canvas width="600" height="184" role="img" aria-label="A pixel harbour with a ferry, a lighthouse and a village."></canvas>
+        <button type="button" id="expandView" title="Expand scene" aria-label="Expand scene"><svg><use href="#expand"/></svg></button>
+      </div>
+      <div class="transport">
+        <div class="buttons">
+          <button type="button" id="previous" title="Previous departure" aria-label="Previous departure"><svg><use href="#skip"/></svg></button>
+          <button type="button" id="play" title="Play" aria-label="Play"><svg><use href="#start"/></svg></button>
+          <button type="button" id="next" title="Next departure" aria-label="Next departure"><svg><use href="#skip"/></svg></button>
+        </div>
+        <output id="clock" for="scrub" aria-live="off">18:45</output>
+        <div class="scrubber">
+          <input type="range" id="scrub" aria-label="Time of day" min="0" max="1439" value="1125">
+          <div class="ticks" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+        </div>
+        <div class="speed">
+          <select id="rate" aria-label="Playback speed" title="1× advances five harbour minutes per second">
+            <option value="0.5">0.5×</option><option value="1" selected>1×</option>
+            <option value="2">2×</option><option value="5">5×</option><option value="20">20×</option>
+          </select>
+          <svg class="tiny"><use href="#down"/></svg>
+        </div>
+      </div>
+    </section>
+    <div class="panels">
+      <section class="panel timeline" aria-labelledby="timelineHeading">
+        <div class="sectionTitle">
+          <h2 id="timelineHeading">Event timeline</h2>
+          <button type="button" id="inspect"><svg><use href="#code"/></svg>Inspect state</button>
+        </div>
+        <div class="chart">
+          <div class="axis ticks" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+          <div id="rows"></div>
+          <div class="plot"><div class="needle"></div></div>
+        </div>
+        <div class="legend"><i></i> Cancelled by fog <span id="summary"></span></div>
+      </section>
+
+      <section class="panel rules" aria-labelledby="rulesHeading">
+        <div class="sectionTitle">
+          <h2 id="rulesHeading">World rules</h2>
+          <button type="button" id="reset"><svg><use href="#resetIcon"/></svg>Reset</button>
+        </div>
+        <div class="control">
+          <span id="sailingLabel">Ferry every</span>
+          <div class="segments" role="group" aria-labelledby="sailingLabel">
+            <label><input type="radio" name="interval" value="2"><span>2h</span></label>
+            <label><input type="radio" name="interval" value="3" checked><span>3h</span></label>
+            <label><input type="radio" name="interval" value="4"><span>4h</span></label>
+          </div>
+        </div>
+        <div class="control">
+          <span id="fogLabel">Fog</span>
+          <div class="segments" role="group" aria-labelledby="fogLabel">
+            <label><input type="radio" name="fog" value="Auto" checked><span>Auto</span></label>
+            <label><input type="radio" name="fog" value="Clear"><span>Clear</span></label>
+            <label><input type="radio" name="fog" value="Dense"><span>Dense</span></label>
+          </div>
+        </div>
+        <div class="control">
+          <label for="flocks">Gull flocks</label>
+          <div class="counter"><input type="range" id="flocks" min="0" max="12" value="6"><output for="flocks" id="count">6</output></div>
+        </div>
+      </section>
+    </div>
+    <p class="hint">Select a block to jump to that event. Try clearing the fog to bring back a cancelled ferry.</p>
+  </main>
+
+  <dialog aria-labelledby="dialogTitle" id="details">
+    <div class="sectionTitle">
+      <h2 id="dialogTitle">How it works</h2>
+      <button type="button" id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
+    </div>
+    <div id="guide">
+      <p>Ordinary Hours answers one question. What’s happening in this world at a given time?</p>
+      <p><strong>Pick a seed.</strong> The same seed and rules always give the same harbour. Shuffle to change the boat paint, terrain and schedule.</p>
+      <p><strong>Move the clock.</strong> The player asks for a snapshot. The engine gives each active event a progress value between 0 and 1. The canvas uses it to position the ferry.</p>
+      <pre id="example"></pre>
+      <p><strong>Change a rule.</strong> A ferry checks for fog only when it departs. Stripes mark rejected trips. Jump to a striped block, then choose Clear to see how a missed crossing changes later ones.</p>
+      <pre>ferry: {
+  duration: 90 * MINUTE,
+  when: ({ active }) =&gt;
+    !active.some(e =&gt; e.type === 'fog'),
+  end({ state }) { state.crossings++ }
+}</pre>
+      <p><strong>Inspect state</strong> shows the exact snapshot and the engine’s decision log. A <code>when</code> result means the ferry’s condition failed.</p>
+      <p class="muted">The same day loops at midnight. At 1× a second is five harbour minutes. Use Space to play and the arrow keys to scrub.</p>
+    </div>
+    <div id="readout" hidden>
+      <div class="tabs">
+        <button type="button" id="frameTab">Snapshot</button>
+        <button type="button" id="traceTab">Decisions</button>
+      </div>
+      <p id="explanation"></p>
+      <pre id="json" tabindex="0"></pre>
+    </div>
+  </dialog>
+  <div id="tooltip" hidden></div>
+  <script type="module" src="./play.js"></script>
+</body>
+</html>
