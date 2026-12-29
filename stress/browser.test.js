@@ -245,6 +245,39 @@ test('resident cooldowns and narrow reads survive an IndexedDB reload', async t 
   assert.deepEqual(await play(10), [['May', 'Otto', 'May'], true])
 })
 
+test('two tabs writing different deeds at the same tick persist only one delivery', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const context = await route(await browser.newContext())
+  const pages = await Promise.all([tab(context), tab(context)])
+  const open = page => page.evaluate(async () => {
+    const { openWorld } = await import('/src/index.js')
+    window.mail = await openWorld({
+      seed: 'letter', epoch: 0, checkpoints: { key: 'mail', revision: '1', keep: 1 },
+      initial: { received: [] },
+      rules: {
+        send: { start({ after, event }) { after('deliver', 3, event.data) } },
+        deliver: { start({ state, event }) { state.received.push(event.data) } }
+      }
+    })
+    return window.mail.deeds.map(d => d.data)
+  })
+  assert.deepEqual(await Promise.all(pages.map(open)), [[], []])
+  const results = await Promise.all(pages.map((page, i) => page.evaluate(async i => {
+    window.mail.record('send', i, 0)
+    return window.mail.flush()
+  }, i)))
+  assert.equal(results.filter(Boolean).length, 1)
+  const winner = results.indexOf(true), stale = pages[1 - winner]
+  assert.deepEqual(await stale.evaluate(async () => {
+    window.mail.record('send', 'late', 1)
+    return [window.mail.at(4).state.received, await window.mail.flush()]
+  }), [[1 - winner, 'late'], false])
+  await stale.reload()
+  assert.deepEqual(await open(stale), [winner])
+  assert.deepEqual(await stale.evaluate(() => window.mail.at(4).state.received), [winner])
+})
+
 test('record, reload, migrate, reload again and deliver just once in IndexedDB', async t => {
   const browser = await engine.launch(launchOptions)
   t.after(() => browser.close())
