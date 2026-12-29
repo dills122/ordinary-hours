@@ -29,7 +29,7 @@ PW_ENGINE=webkit npm run test:browser
 | Command | What it checks |
 | --- | --- |
 | `npm test` | Time boundaries, deterministic replay, instance isolation, scene examples, malformed input, portable checkpoints, cancellation and step limits |
-| `npm run test:models` | Generated command sequences for the port, visitor storage, mailbox, resident visits, activity handoffs, daily host history, repeated migrations and competing tabs |
+| `npm run test:models` | Generated commands for the port, visitor storage, mailbox, resident visits, handoffs, host history, migrations, competing tabs, overlapping reads, cross-version saves and releases |
 | `npm run test:generated` | Runs the models plus properties for malformed inputs, interpolation, schedules, traces, checkpoints and compatibility with pinned releases. The default is 300 cases per property |
 | `npm run test:deep` | Repeats the generated suite with three fixed seeds and 1,000 cases per property per seed. Stops on the first failing seed |
 | `npm run test:storage` | Concurrent fallback calls, failed writes, schema conflicts, unavailable storage, first visits, damaged records, out-of-order writes, retention and revision changes |
@@ -46,7 +46,7 @@ The [comparison consumer](tools/consumer-comparison.mts) imports `ordinary-hours
 
 ### Exercise failures and recovery
 
-Run `npm run test:deep` before a release for a longer pass over all the generated tests. This uses seeds `424242`, `-179127` and `987654321` in separate processes. At 55 properties the default run generates 165,000 cases. Change the size with `FC_RUNS=5000 npm run test:deep`. The ordinary `npm run check` includes the same properties at the shorter default and checks the real browsers and package separately.
+Run `npm run test:deep` before a release for a longer pass over all the generated tests. This uses seeds `424242`, `-179127` and `987654321` in separate processes. At 61 properties the default run generates 183,000 cases. Change the size with `FC_RUNS=5000 npm run test:deep`. The ordinary `npm run check` includes the same properties at the shorter default and checks the real browsers and package separately.
 
 The [Deep property tests workflow](.github/workflows/deep.yml) runs on Mondays at 04:23 UTC, independently of pull requests and releases. Each new run adds its GitHub run number to the three local seeds. A rerun keeps the same seeds. The job prints the seeds and case count before starting, stops on the first failure and has a 15-minute limit.
 
@@ -63,6 +63,16 @@ FC_SEED=424242 FC_RUNS=1000 node --test stress/async-replay.test.js stress/rollb
 - [Repeated migration](stress/migration-machine.test.js) tracks ticket times and the revision governing each start. It checks that a migration keeps active durations, preserves later deeds and applies new rules to pending starts through rewinds, save eviction and reloads.
 - [Competing tabs](stress/tabs-machine.test.js) race two writers in a fresh in-memory IndexedDB instance per case. Either may win. A separate reader must see only the winning branch and its deliveries. The [browser suite](stress/browser.test.js) repeats the conflict in two pages and reloads the losing tab against real IndexedDB.
 - [First visits](stress/first-visit-machine.test.js) start with rejected opens, race two valid clocks against another failure and reload after recording an action. Only a successful implicit open may establish the epoch. Check durable storage and page memory separately. The browser regression reloads one simulated day after a rejected rule.
+
+To focus on the [proposed 1.x policy](docs/compatibility-policy.md), run these three files together.
+
+```sh
+FC_SEED=424242 FC_RUNS=1000 node --test stress/async-machine.test.js stress/compatibility-machine.test.js stress/release-machine.test.js
+```
+
+- [Overlapping reads](stress/async-machine.test.js) vary invocation and completion order, failed reads, rewinds and cancellation boundaries. Compare the forecast, input boundary and saved cursor with an independent clock. Reopen a single-slot IndexedDB save to detect late writes.
+- [Cross-version saves](stress/compatibility-machine.test.js) switch between alpha.9 and the checkout. Compare live and restored worlds and daily histories with uninterrupted alpha.9 playback.
+- [Release planning](stress/release-machine.test.js) simulates tags, rehearsals, retries and malformed versions against an in-memory registry. It never publishes.
 
 ### Run and replay the state machines
 
