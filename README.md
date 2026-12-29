@@ -12,15 +12,23 @@ Pass a seed, a starting time and a few rules. Jump to any later instant, rewind 
 
 The examples use the Ordinary Hours name from alpha.4 onward. [Earlier kits](#existing-jam-release--living-timeline) use `LivingTimeline`.
 
-## Install the alpha.8 prerelease
+## Install Ordinary Hours
 
-Ordinary Hours was previously called Living Timeline. A plain `npm install ordinary-hours` follows `latest`, which can lag behind `next`. Check both with `npm view ordinary-hours dist-tags`. Use `ordinary-hours@next` to try the newest prerelease. Once alpha.8 appears in the registry, pin it for a jam entry. Until then, [try the source](#try-the-source) for the new features.
+**For a new jam entry**, pin alpha.9 and keep the lockfile with your painting. An existing entry can keep its original version.
 
 ```sh
-npm install --save-exact ordinary-hours@0.3.0-alpha.8
+npm install --save-exact ordinary-hours@0.3.0-alpha.9
+npm ls ordinary-hours --depth=0
 ```
 
-For offline use, download the jam kit ZIP for your version from [GitHub Releases](https://github.com/dills122/ordinary-hours/releases). Unzip it, open `index.html` and edit `world.js`. The [alpha.7 kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.7/ordinary-hours-jam-kit-v0.3.0-alpha.7.zip) remains available for existing entries.
+**For offline use**, download the [alpha.9 jam kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.9/ordinary-hours-jam-kit-v0.3.0-alpha.9.zip). Unzip it, open `index.html` and edit `world.js`. The [alpha.8 kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.8/ordinary-hours-jam-kit-v0.3.0-alpha.8.zip) and [earlier kits](https://github.com/dills122/ordinary-hours/releases) remain available.
+
+**To try the newest prerelease**, use `next` in a scratch project. A plain `npm install ordinary-hours` in a new project follows `latest`. At the alpha.9 release, `latest` still points to alpha.4. Prereleases advance `next`. Check the live tags before choosing a version.
+
+```sh
+npm view ordinary-hours dist-tags --json
+npm install ordinary-hours@next
+```
 
 **TypeScript** declarations ship with the package. Import from `ordinary-hours` in an ES module. See the [typed café example](#choose-a-stay-and-forecast-one-residents-visit) for state, signals, payloads and browser builds.
 
@@ -62,9 +70,9 @@ For a project with a package manager, install the pinned GitHub asset.
 npm install https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.3/living-timeline-0.3.0-alpha.3.tgz
 ```
 
-**Already in the jam?** Stay pinned to your current kit until you need a helper. For unchanged rules, alpha.8 preserves the synchronous API, seed keys, event IDs, random draws, alpha.2 world checkpoints and alpha.3 host histories. To test a runtime upgrade, keep your own `world.js`, seed, epoch, day length and rules. Swap just the script or package.
+**Already in the jam?** Stay pinned to your current kit until you need a helper. For unchanged rules, alpha.9 preserves the synchronous API, seed keys, event IDs, random draws, alpha.2 world checkpoints and alpha.3 host histories. To test a runtime upgrade, keep your own `world.js`, seed, epoch, day length and rules. Swap just the script or package.
 
-The new kit includes both filename sets. Load one classic script. Both `OrdinaryHours` and `LivingTimeline` point to the same API. Keep your existing site origin and storage keys. For npm projects, update imports to `ordinary-hours` or keep old imports with `npm install --save-exact living-timeline@npm:ordinary-hours@0.3.0-alpha.8`.
+The new kit includes both filename sets. Load one classic script. Both `OrdinaryHours` and `LivingTimeline` point to the same API. Keep your existing site origin and storage keys. For npm projects, update imports to `ordinary-hours` or keep old imports with `npm install --save-exact living-timeline@npm:ordinary-hours@0.3.0-alpha.9`.
 
 ## Try the source
 
@@ -80,7 +88,7 @@ npm test
 
 For the full suite, run `npm ci` and `npx playwright install chromium` before `npm run check`. See [testing](TESTING.md). For an existing painting, follow the [upgrade and rollback checklist](docs/upgrading.md) and [compare versions](docs/compatibility.md) before switching.
 
-The source checkout also includes a [typed comparison helper for Node](docs/compatibility.md#compare-two-packages-in-a-separate-project). Use `ordinary-hours/testing` from a locally packed candidate to check the objects your painting draws, including after a save and reload.
+Starting with alpha.9, the npm package includes a [typed comparison helper for Node](docs/compatibility.md#compare-two-packages-in-a-separate-project). Import `compare` from `ordinary-hours/testing` to check the objects your painting draws, including after a save and reload.
 
 Copy `src/` into a project and import `src/index.js` as an ES module. It uses standard JavaScript and `structuredClone`. TypeScript declarations are included. The demo command uses Node APIs.
 
@@ -515,7 +523,7 @@ Keep all callbacks synchronous and deterministic. Avoid reading the system clock
 
 For a **new personal painting**, `openWorld` can remember the visitor's seed, start time and recent checkpoints in IndexedDB. Give the first visit a small amount of history using `backstory` in milliseconds. The default is zero. Later visits use the original start time for that key and seed.
 
-In the source version after alpha.8, the first successful `openWorld` sets that start time. If opening fails, correct the configuration and retry with the same key. A generated seed may already be stored. Two tabs opening together share the first saved start time.
+Starting with alpha.9, the first successful `openWorld` sets that start time. If opening fails, correct the configuration and retry with the same key. A generated seed may already be stored. Two tabs opening together share the first saved start time. Upgrading preserves all previously stored start times.
 
 ```js
 import { openWorld, DAY } from './src/index.js'
