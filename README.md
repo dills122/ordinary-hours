@@ -78,7 +78,7 @@ node examples/inspect.js garden Flint 2026-01-04T22:00:00Z --trace 48
 npm test
 ```
 
-For the full suite, run `npm ci` and `npx playwright install chromium` before `npm run check`. See [testing](TESTING.md) and [comparing a painting across versions](docs/compatibility.md).
+For the full suite, run `npm ci` and `npx playwright install chromium` before `npm run check`. See [testing](TESTING.md). For an existing painting, follow the [upgrade and rollback checklist](docs/upgrading.md) and [compare versions](docs/compatibility.md) before switching.
 
 Copy `src/` into a project and import `src/index.js` as an ES module. It uses standard JavaScript and `structuredClone`. TypeScript declarations are included. The demo command uses Node APIs.
 
@@ -206,6 +206,24 @@ The default `limit` is 100 entries. Set a positive integer to change it. If `tru
 ## Run on a game clock
 
 Give `createWorld` a synchronous `clock` that returns integer milliseconds. Both `at()` and `atAsync()` sample it once when called without a time. An explicit timestamp always wins. The default is `Date.now()`. With `openWorld`, a new first visit also uses this clock when you omit `epoch`. Keep a saved world's clock units and origin consistent.
+
+For a preview that starts at the world's epoch, subtract the first animation timestamp before rounding. This keeps fractional frame intervals from accumulating drift.
+
+```js
+const preview = createWorld({ seed: 'Porch', epoch: 0 })
+let first
+function paint(stamp) {
+  first ??= stamp
+  const frame = preview.at(preview.epoch + Math.floor(stamp - first))
+  document.title = `Day ${frame.day + 1}`
+  requestAnimationFrame(paint)
+}
+requestAnimationFrame(paint)
+```
+
+For a world on wall time, use `world.at()` with the default clock. Animation timestamps are relative to the page's time origin. To express one in Unix milliseconds use `Math.floor(performance.timeOrigin + stamp)` and ensure it is at or after the world epoch.
+
+**Clock errors in the source checkout.** The engine still throws `RangeError` for bad timestamps and never rounds inputs. For example, `world.at(0.5)` now reports “time must use integer milliseconds. Convert fractional times before calling the engine.” Messages identify the field (such as `clock time`, `from` or `to`) and distinguish non-finite values, unsafe integers, unsafe elapsed spans and times before the epoch. Negative epochs remain valid. Update any UI that matches the old message text.
 
 This game counts calendar days at midnight. Its simulation days start at 05:00. The preceding dawn was at −19 hours, so even an old save at 02:00 on day zero is valid.
 
@@ -588,6 +606,8 @@ console.log(first, last, harbor.day, harbor.size) // day 364, 32 records
 ## Scope and cost
 
 See the [dense schedule example](TESTING.md#dense-replay) for two ways to bound replay when a visitor returns after a long absence.
+
+For scrubbing, [compare replay costs](TESTING.md#replay-benchmark) with plain reads, manual saves and automatic checkpoints. A single jump across twelve days gives `openWorld` just one read to save. Sampling daily can leave earlier points to rewind from, subject to the save interval and retention limit.
 
 Estimate replay work between checkpoints. Each scheduled day, attempted start and timed ending costs one step. For example, 100 residents with three hour-long outings each day cost about 601 steps per day. At the default 250,000-step limit, allow less than 416 days of catch-up and leave room for follow-up events. Use recent checkpoints for long gaps and `read(...path)` for frequent checks on individual residents.
 
