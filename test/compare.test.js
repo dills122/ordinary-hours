@@ -6,6 +6,10 @@ import { farwell } from '../tools/compare-farwell.mjs'
 
 const before = { ...source, version: 'before' }
 const after = { ...source, version: 'after' }
+const zero = {
+  frames: 0, records: 0, intervals: 0, events: 0, visible: 0,
+  saves: 0, restores: 0, restoredFrames: 0, restoredRecords: 0, restoredVisible: 0
+}
 
 test('the alpha.7 Farwell control survives rewinds, midnight and both kinds of restore', () => {
   const fixture = farwell()
@@ -19,7 +23,83 @@ test('the alpha.7 Farwell control survives rewinds, midnight and both kinds of r
     ['43200000/1/lunch', 'Ada', 2284023], ['43200000/2/lunch', 'Bea', 2969664]
   ])
   assert.deepEqual(compare(before, after, fixture), {
-    passed: ['frames', 'world restore', 'logs', 'records', 'history restore'], unsupported: []
+    passed: ['frames', 'world restore', 'logs', 'records', 'history restore'], unsupported: [], empty: [],
+    counts: {
+      ...zero, frames: 7, records: 5, intervals: 4, events: 2,
+      saves: 2, restores: 2, restoredFrames: 7, restoredRecords: 5
+    }
+  })
+})
+
+test('repeated reads count as samples, with one instant on the seam and none at the final edge', () => {
+  const world = { seed: 'bells', epoch: 0, rules: { noon: { at: 3 }, close: { at: 4 } } }
+  assert.deepEqual(compare(before, after, { world, times: [3, 4, 0, 3] }), {
+    passed: ['frames', 'logs'], unsupported: ['world restore'], empty: [],
+    counts: { ...zero, frames: 4, intervals: 2, events: 1 }
+  })
+})
+
+test('a repeated instant gives no log interval to check', () => {
+  const world = { seed: 'quiet', epoch: 0 }
+  assert.deepEqual(compare(before, after, { world, times: [0, 0] }), {
+    passed: ['frames'], unsupported: ['world restore', 'logs'], empty: [],
+    counts: { ...zero, frames: 2 }
+  })
+})
+
+test('quiet logs and empty visible arrays count as sampled but stay separate from passes', () => {
+  const world = { seed: 'quiet', epoch: 0, checkpoints: { key: 'garden', revision: '1' } }
+  const report = compare(before, after, { world, times: [1, 0, 1], visible: ({ frame }) => frame.active })
+  assert.deepEqual(report.passed, ['frames', 'world restore'])
+  assert.deepEqual(report.unsupported, [])
+  assert.deepEqual(report.empty.sort(), ['logs', 'visible'])
+  assert.deepEqual(report.counts, {
+    ...zero, frames: 3, intervals: 1, visible: 3, saves: 1, restores: 1, restoredFrames: 3, restoredVisible: 3
+  })
+})
+
+test('history-only visibility counts each requested day and its restored sample', () => {
+  const { history } = farwell()
+  const report = compare(before, after, {
+    history, days: [4, 4, 7, 0], visible: ({ record }) => [record.lunches]
+  })
+  assert.deepEqual(report.passed.sort(), ['history restore', 'records', 'visible'])
+  assert.deepEqual(report.empty, [])
+  assert.deepEqual(report.unsupported, [])
+  assert.deepEqual(report.counts, {
+    ...zero, records: 4, visible: 4, saves: 1, restores: 1, restoredRecords: 4, restoredVisible: 4
+  })
+})
+
+test('empty buffers and objects are flagged, while a visible zero is a value', () => {
+  const fixture = { world: { seed: 'empty', epoch: 0 }, times: [0] }
+  for (const value of [{}, new Uint8Array(), new Map(), new Set(), '', null]) {
+    const report = compare(before, after, { ...fixture, visible: () => value })
+    assert.deepEqual(report.empty, ['visible'])
+  }
+  assert.deepEqual(compare(before, after, { ...fixture, visible: () => 0 }).empty, [])
+})
+
+test('visible output requires both selectors and cannot hide a raw mismatch', () => {
+  const fixture = farwell()
+  const visible = () => ['Ada']
+  assert.throws(() => compare({ ...before, visible }, after, fixture), /visible function for both/)
+  assert.throws(() => compare(before, { ...after, visible: async () => [] }, { ...fixture, visible }),
+    { code: 'regression', message: /synchronous/ })
+  const edited = { ...after, createWorld: () => source.createWorld(farwell(['Cal', 'Ada', 'Bea']).world) }
+  assert.throws(() => compare(before, edited, { ...fixture, visible }), /frames time 43200000.active\[0\].data.who/)
+})
+
+test('a combined fixture samples visible output on the world clock, including quiet frames', () => {
+  const { world, history } = farwell()
+  const times = [0, 12 * source.HOUR, source.DAY]
+  const visible = ({ frame }) => frame.active
+  const report = compare({ ...before, visible }, { ...after, visible }, { world, times, history, days: [0, 1] })
+  assert.ok(report.passed.includes('visible'))
+  assert.deepEqual(report.empty, [])
+  assert.deepEqual(report.counts, {
+    frames: 3, records: 2, intervals: 2, events: 2, visible: 3,
+    saves: 3, restores: 3, restoredFrames: 3, restoredRecords: 2, restoredVisible: 3
   })
 })
 

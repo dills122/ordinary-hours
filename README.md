@@ -14,7 +14,7 @@ The examples use the Ordinary Hours name from alpha.4 onward. [Earlier kits](#ex
 
 ## Install the alpha.7 prerelease
 
-Ordinary Hours was previously called Living Timeline. Pin this version for a jam entry, or install `ordinary-hours@next` to try the newest prerelease.
+Ordinary Hours was previously called Living Timeline. A plain `npm install ordinary-hours` follows the `latest` tag, which can lag behind `next`. Check both with `npm view ordinary-hours dist-tags`. Use `ordinary-hours@next` to try the newest prerelease, or pin a jam entry to an exact version.
 
 ```sh
 npm install --save-exact ordinary-hours@0.3.0-alpha.7
@@ -66,7 +66,7 @@ The new kit includes both filename sets. Load one classic script. Both `Ordinary
 
 ## Try the source
 
-From this folder, use Node 20.11+ with no install step.
+In a source checkout, the demos and core tests below run with Node 20.11+ and no install step.
 
 ```sh
 npm run demo
@@ -75,6 +75,8 @@ node examples/inspect.js relay South 2026-01-01T00:34:00Z
 node examples/inspect.js garden Flint 2026-01-04T22:00:00Z --trace 48
 npm test
 ```
+
+For the full suite, run `npm ci` and `npx playwright install chromium` before `npm run check`. See [testing](TESTING.md) and [comparing a painting across versions](docs/compatibility.md).
 
 Copy `src/` into a project and import `src/index.js` as an ES module. It uses standard JavaScript and `structuredClone`. TypeScript declarations are included. The demo command uses Node APIs.
 
