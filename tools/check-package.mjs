@@ -4,6 +4,7 @@ import { cp, copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { checkRepository } from './release.mjs'
 
 // Build first, then exercise exactly the files a package consumer receives.
 // The scratch project has no access to the checkout's node_modules.
@@ -42,6 +43,7 @@ try {
   run([...npm, 'ci', '--no-audit', '--no-fund'])
   assert.deepEqual(JSON.parse(run(['upgrade.mjs', JSON.stringify(old.point)])), old)
   const metadata = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+  checkRepository(metadata)
   assert.equal(metadata.name, name)
   assert.equal(metadata.version, version)
   assert.ok(!metadata.private)

@@ -35,7 +35,7 @@ PW_ENGINE=webkit npm run test:browser
 | `npm run test:soak` | Each example advances through 3,650 days and 50,000 further frame reads, then rewinds and replays |
 | `npm run test:browser` | Six simultaneous tabs, restart with a persistent profile, tab isolation, reset, stale handles, storage failure, Node/browser agreement and checkpoint reloads |
 | `npm run test:package` | Upgrade a disposable npm consumer offline from a local repack of alpha.4, reinstall from the updated lockfile with `npm ci`, replay a save across midnight and a rewind, check the kit license and aliases, compile strict NodeNext and bundler TypeScript consumers, and run the Node consumer |
-| `npm run test:archive -- ./ordinary-hours-0.3.0-alpha.7.tgz` | Check an already packed archive and both browser filenames without rebuilding |
+| `npm run test:archive -- ./ordinary-hours-0.3.0-alpha.8.tgz` | Check an already packed archive and both browser filenames without rebuilding |
 
 `npm run test:release` builds the ES module and classic script, compares module output with source and opens the jam starter offline in Chromium. The upgrade test loads the actual alpha.1 starter on a fixed clock, swaps only the runtime, upgrades the starter, reloads it, then returns to alpha.1. It compares the visitor seed and displayed frame throughout.
 

@@ -1,5 +1,14 @@
 # Changes
 
+## 0.3.0-alpha.8 · Connected activities and replay tools
+
+- Call `handoff(type, data?, duration?)` in an end hook to start the next activity at the exact finish, including an early finish. A handoff requires positive elapsed time. Existing queued starts at that instant keep their order.
+- Choose `duration` from the current state and event data at an accepted start. Use `world.next(type, { within, where })` to forecast one resident's visit while accounting for earlier arrivals.
+- Give simultaneous events an optional `occurrenceKey` to keep seeded draws stable across unrelated edits. Existing definitions keep their event IDs, draws and checkpoint formats. Change the save revision when opting into keys or changing duration logic.
+- Inspect active events and rejected attempts with `world.trace(from, to)` without advancing the live world. Clock errors still use `RangeError` and now explain invalid timestamps in milliseconds.
+- Use strict TypeScript declarations for npm, browser modules and both classic globals. Check for nullable event data and unsupplied scheduled payloads. Unspecified payloads default to `unknown`.
+- Added upgrade and rollback checks, calendar and itinerary examples, generated playback tests and a benchmark for rewinds across retained checkpoints. The default replay limit and storage policy are unchanged.
+
 ## 0.3.0-alpha.7 · Larger towns and per-resident cooldowns
 
 - `when` and `data` now copy the town and active events only on access. Use `read('people', id, 'home')` for a detached field or record without copying unrelated state.
