@@ -27,6 +27,18 @@ async function candidate(t) {
   return root
 }
 
+test('release version and npm channel can change without moving the API baseline', async t => {
+  const root = await candidate(t)
+  const path = join(root, 'package.json')
+  const manifest = JSON.parse(await readFile(path, 'utf8'))
+  for (const [version, tag] of [['1.0.0-rc.1', 'next'], ['1.0.0', 'latest']]) {
+    manifest.version = version
+    manifest.publishConfig.tag = tag
+    await writeFile(path, JSON.stringify(manifest))
+    await checkPublicApi(root)
+  }
+})
+
 const changed = /Public API changed at api\/1\.x\.md/
 for (const [label, file, edit, error] of [
   ['removed export', 'src/helpers.js', () => 'export {}', changed],
