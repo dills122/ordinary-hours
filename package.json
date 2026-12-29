@@ -51,6 +51,8 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "demo": "node examples/inspect.js",
+    "demo:harbour": "node examples/harbour/build.mjs",
+    "test:harbour": "npm run demo:harbour && node --test test/harbour.test.js stress/harbour.test.js",
     "test:generated": "npm run test:models && node --test stress/fuzz.test.js stress/properties.test.js stress/resume.test.js stress/schedule.test.js stress/game.test.js stress/town.test.js stress/compare.test.js stress/identity.test.js stress/trace.test.js stress/calendar.test.js stress/handoff.test.js stress/itinerary.test.js stress/duration.test.js stress/forecast.test.js stress/upgrade.test.js stress/replay-cost.test.js stress/clock.test.js stress/async-replay.test.js stress/rollback.test.js",
     "test:models": "node --test stress/machine.test.js stress/seed-machine.test.js stress/player.test.js stress/visits-machine.test.js stress/history-machine.test.js stress/handoff-machine.test.js stress/migration-machine.test.js stress/tabs-machine.test.js stress/first-visit-machine.test.js stress/async-machine.test.js stress/compatibility-machine.test.js stress/release-machine.test.js stress/retention-machine.test.js stress/recovery-machine.test.js stress/public-api-machine.test.js stress/author-machine.test.js",
     "test:deep": "node stress/deep.mjs",
@@ -65,7 +67,7 @@
     "test:api": "npm run build && node tools/public-api.mjs && node --test stress/public-api.test.js",
     "test:package": "npm run build && node tools/check-package.mjs",
     "test:archive": "node tools/check-package.mjs",
-    "test:release": "npm run build && node --test stress/release.test.js",
+    "test:release": "npm run build && npm run demo:harbour && node --test stress/release.test.js stress/harbour.test.js",
     "benchmark:longevity": "node stress/longevity.mjs",
     "benchmark:replay": "node stress/replay-benchmark.mjs",
     "benchmark:town": "node stress/town-benchmark.mjs",
