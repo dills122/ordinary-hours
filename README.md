@@ -338,6 +338,39 @@ Use integer milliseconds for every time and duration. The module exports `SECOND
 - **Planning.** `plan(ctx)` runs once per day boundary. Use it to loop over a generated population or make several attempts in one day. `after(type, delay, data?, duration?)` schedules a candidate relative to the callback time. The optional fourth argument overrides the duration in milliseconds for this occurrence. Use zero for an instant event. Delay may be zero in `plan` and must be at least 1 ms in `start` or `end`. Earlier events may schedule across any number of days.
 - **Ordering.** At a shared timestamp, finishes run first, then the daily plan, then starts in scheduling order, then deeds in recording order. Daily rules are scheduled in object key order before calls from that day's planner. A start hook gets its own `event` separately from the previously active events. An end hook sees no events that have already finished at that instant.
 
+### Hand one activity to the next
+
+For a fixed routine, [give each resident an evening plan](docs/itinerary.md). Ada and Bea walk, stop and have supper across midnight. An early departure leaves their supper reservation in place. With alpha.7, a positive-duration walk can also queue lunch from its `start` hook with `after('lunch', event.end - event.start, event.data)`. That uses the original planned finish.
+
+**Source checkout only.** When the next activity depends on the actual finish, call `handoff(type, data?, duration?)` in the `end` hook. Here Nico reaches the kitchen early. At exactly 3 ms he is already eating, with progress zero.
+
+```js
+import { createWorld } from './src/index.js'
+
+const street = createWorld({
+  seed: 'Porch', epoch: 0,
+  rules: {
+    walk: {
+      at: 0, duration: 10, data: () => ({ who: 'Nico' }),
+      end({ event, handoff }) {
+        if (event.end > event.start) handoff('lunch', event.data)
+      }
+    },
+    lunch: { duration: 5 },
+    arrive: { start({ event, end }) { end(event.data) } }
+  }
+})
+const walk = street.at(2).active[0]
+street.record('arrive', walk.id, 3)
+console.log(street.at(3).active.map(e => [e.data.who, e.type, e.progress]))
+// [['Nico', 'lunch', 0]]
+```
+
+- Each finish can queue one successor during its synchronous hook. The usual chance, cooldown and predicate checks apply. Earlier starts can cancel the queued attempt. A refusal leaves the slot idle.
+- A timed activity ended at its own start has no elapsed time. Calling `handoff` then throws, so guard as above if immediate interruptions are possible. A zero-duration successor runs only its start hook. Ordinary `after` delays and replay limits still apply.
+- A handoff joins the end of the queue of starts at that instant. At midnight the finishes and day plan run first. Starts already queued come before natural handoffs, followed by new daily starts. A handoff caused by a deed runs after that deed and before the next one.
+- The successor ID uses the first event's ID in the chain, the finish time and the new type. It consumes no positional index and skips the target's `occurrenceKey`. Key the first activity to keep a chain stable across unrelated edits. Bump the checkpoint revision when changing the hook. TypeScript users can import `EndContext`.
+
 ### Keep a visit stable across edits
 
 **Source checkout only.** The published alpha.7 runtime ignores `occurrenceKey`. In a new world, give simultaneous visits their own keys so adding a guest leaves the other guests' seeded draws alone.
@@ -361,7 +394,7 @@ console.log(cafe.at(12 * HOUR).active.map(e => [e.data.who, e.end - e.start]))
 Add Cal at the front of the list. Ada and Bea keep their IDs and durations (2,436,763 ms and 1,494,165 ms). Starts still run in order, so Cal can take the last seat if a predicate checks capacity.
 
 - `occurrenceKey({ type, time, data })` runs before cooldowns, chance and payload generation. It sees a detached copy of the scheduled data, or `undefined` if omitted. Return a nonempty string or safe integer. The key is visible in the ID. Numeric and string keys are distinct.
-- Keys must be unique per rule and timestamp, even for rejected attempts. A duplicate throws. Reuse a key at another time, or include a visit number for two appointments at the same instant. Recorded actions keep their own IDs.
+- Keys must be unique per rule and timestamp, even for rejected attempts. A duplicate throws. Reuse a key at another time, or include a visit number for two appointments at the same instant. Recorded actions and handoffs keep their own IDs.
 - Omit the callback for legacy behavior. Returning `undefined` uses the position among unkeyed attempts. A cooldown key controls eligibility separately.
 - Opting in changes the draws once. Bump the checkpoint revision when adding or changing the key logic. During [migration](#upgrade-an-existing-save), active events keep their IDs and pending attempts use the new rules when they start. [Compare versions](docs/compatibility.md) before switching a live piece.
 
