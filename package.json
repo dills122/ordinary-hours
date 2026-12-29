@@ -12,6 +12,10 @@
       "types": "./src/index.d.ts",
       "default": "./src/index.js"
     },
+    "./helpers": {
+      "types": "./src/helpers.d.ts",
+      "default": "./src/helpers.js"
+    },
     "./testing": {
       "types": "./tools/compare.d.mts",
       "node": "./tools/compare.mjs"
@@ -20,6 +24,7 @@
   "files": [
     "src/*.js",
     "src/index.d.ts",
+    "src/helpers.d.ts",
     "tools/compare.mjs",
     "tools/compare.d.mts",
     "tools/outcomes.mjs",

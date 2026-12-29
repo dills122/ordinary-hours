@@ -251,6 +251,25 @@ requestAnimationFrame(paint)
 
 For a world on wall time, use `world.at()` with the default clock. Animation timestamps are relative to the page's time origin. To express one in Unix milliseconds use `Math.floor(performance.timeOrigin + stamp)` and ensure it is at or after the world epoch.
 
+### Run a painting at a fixed speed
+
+**Unreleased, after alpha.9.** Import `worldTime` from `ordinary-hours/helpers` in a Node or browser module project. The helper stays separate from the main import and the offline global.
+
+```js
+import { createWorld, MINUTE } from 'ordinary-hours'
+import { worldTime } from 'ordinary-hours/helpers'
+
+const rate = { epoch: Date.parse('2026-01-01T00:00:00Z'), speed: 24 }
+let now = rate.epoch
+const pier = createWorld({ seed: 'Pier', epoch: rate.epoch, clock: () => worldTime(rate, now) })
+now += MINUTE
+console.log(pier.at().time - rate.epoch) // 1440000, or 24 world minutes
+```
+
+For live playback, pass `Date.now()` in place of `now`. The helper returns `epoch + Math.floor((now - epoch) * speed)`. A speed of `0.5` runs at half speed. Use safe integer milliseconds for both timestamps and a finite positive rate. A time before the epoch, an invalid rate or an unsafe timestamp or span throws `RangeError`.
+
+An explicit `pier.at(time)` takes world time directly. For pause or speed controls, keep the world time reached at each change and scale the elapsed wall time from that new anchor. Changing the rate from the original epoch would also rescale the past.
+
 **Clock errors in alpha.8.** The engine still throws `RangeError` for bad timestamps and never rounds inputs. For example, `world.at(0.5)` now reports “time must use integer milliseconds. Convert fractional times before calling the engine.” Messages identify the field (such as `clock time`, `from` or `to`) and distinguish non-finite values, unsafe integers, unsafe elapsed spans and times before the epoch. Negative epochs remain valid. Update any UI that matches the old message text.
 
 This game counts calendar days at midnight. Its simulation days start at 05:00. The preceding dawn was at −19 hours, so even an old save at 02:00 on day zero is valid.
