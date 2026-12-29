@@ -59,6 +59,12 @@ test('the two offline builds expose the same scheduling helpers', async () => {
       supper: {}
     } })
     assert.equal(street.at(2).active[0].data, 'May')
+    const cafe = api.createWorld({ seed: 'cafe', epoch: 0, initial: { queue: 2 },
+      plan({ after }) { after('visit', 1, 'Ada'); after('visit', 1, 'Bea') },
+      rules: { visit: { duration: ({ read }) => read('queue'), start({ state }) { state.queue++ } } }
+    })
+    cafe.at(0)
+    assert.equal(cafe.next('visit', { within: 1, where: e => e.data === 'Bea' }).end, 4)
     assert.equal(w.trace(22, 23).entries[0].outcome, 'accepted')
     assert.equal(api.seasonalTransition(99, { start: 98, end: 3, period: 100, fadeIn: 2 }), .5)
   }
