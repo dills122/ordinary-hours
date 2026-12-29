@@ -34,7 +34,7 @@ PW_ENGINE=webkit npm run test:browser
 | `npm run test:storage` | Concurrent fallback calls, failed writes, schema conflicts, unavailable storage, first visits, damaged records, out-of-order writes, retention and revision changes |
 | `npm run test:soak` | Each example advances through 3,650 days and 50,000 further frame reads, then rewinds and replays |
 | `npm run test:browser` | Six simultaneous tabs, restart with a persistent profile, tab isolation, reset, stale handles, storage failure, Node/browser agreement and checkpoint reloads |
-| `npm run test:package` | Pack and install offline, compile strict TypeScript consumers with NodeNext and bundler resolution, and execute the npm consumer in Node |
+| `npm run test:package` | Upgrade a disposable npm consumer offline from a local repack of alpha.4, reinstall from the updated lockfile with `npm ci`, replay a save across midnight and a rewind, check the kit license and aliases, compile strict NodeNext and bundler TypeScript consumers, and run the Node consumer |
 | `npm run test:archive -- ./ordinary-hours-0.3.0-alpha.7.tgz` | Check an already packed archive and both browser filenames without rebuilding |
 
 `npm run test:release` builds the ES module and classic script, compares module output with source and opens the jam starter offline in Chromium. The upgrade test loads the actual alpha.1 starter on a fixed clock, swaps only the runtime, upgrades the starter, reloads it, then returns to alpha.1. It compares the visitor seed and displayed frame throughout.
@@ -55,6 +55,12 @@ The [duration tests](stress/duration.test.js) count unfinished orders independen
 
 ```sh
 FC_SEED=424242 FC_RUNS=25000 node --test stress/duration.test.js stress/forecast.test.js
+```
+
+The [upgrade property](stress/upgrade.test.js) takes a saved diner from alpha.7 through a trial change and rollback, checking the sign, cast and positions. The [replay model](stress/replay-cost.test.js) counts work from the last usable sample or retained point through rewinds and eviction. It checks that a forecast and a failed read leave storage untouched. The [clock properties](stress/clock.test.js) use exact integer arithmetic at the safe bounds and mix explicit and custom clock failures with valid reads.
+
+```sh
+FC_SEED=424242 FC_RUNS=25000 node --test stress/upgrade.test.js stress/replay-cost.test.js stress/clock.test.js
 ```
 
 Set `FC_RUNS` to the number of cases **per property** and choose the generator seed. This is independent of the painting's seed. The first command runs the models alone. The second includes the rest of the generated suite.
@@ -118,6 +124,26 @@ console.log(nearby.active(365 * DAY - 1)[0].data) // Route on the last trip
 - **Stateful worlds.** Keep the last good save until the new read succeeds. For a distant first visit, ship a compatible checkpoint or use `atAsync` with a measured, finite `budget`. Smaller `batchSize` values yield more often. The total budget still defaults to `maxSteps`.
 - **Independent days.** The route uses an absolute start ID, and no trip extends past midnight. The example keeps the current day and either or both adjacent days if recently visited. Use a continuous world for running counts, shared cooldowns or events that span the boundary.
 - **Rewinds and logs.** Keep a checkpoint at or before a rewind target. A log needs one strictly before its first requested start so events at the lower bound are included. Shortening a log can still leave a long replay from the epoch.
+
+## Replay benchmark
+
+After `npm ci`, run `npm run benchmark:replay` on an idle machine. The [benchmark](stress/replay-benchmark.mjs) warms up each path once, then reports medians over five runs. Set `REPLAY_RUNS=9` for a longer run. Include the printed Node version, CPU, OS, architecture and sample count with timings. These are simulation measurements without rendering. There is no timing threshold.
+
+All paths use seed `Depot`, epoch zero and target `12 * DAY - 1`. Forward timing includes world creation, reads and any saves through the final flush. A jump reads once. Daily reads sample the last millisecond of each day. Both process 4,320 starts in 8,651 steps. A separate restore from the end of day 11 needs one read, 360 starts and 721 steps. Every frame must match uninterrupted playback.
+
+Each scrub is timed separately. Rewind half a day, return to the target, rewind six and a half days, then return again. These are the **replay steps** per read.
+
+| Policy during forward reads | Near rewind | Return | Older rewind | Return |
+| --- | ---: | ---: | ---: | ---: |
+| Plain world, jump or daily | 8,291 | 360 | 3,965 | 4,686 |
+| Manual or automatic, jump | 8,291 | 0 | 3,965 | 0 |
+| Manual or automatic, daily | 361 | 0 | 3,965 | 0 |
+
+Manual runs call `save()` after each forward sample. Automatic runs use `openWorld` with a daily interval and fresh `fake-indexeddb` storage. The script reads back the retained points. A jump captures one point at the target. Daily sampling captures 12 points (5,839 bytes) and keeps three (1,468 bytes). The table of frame and checkpoint sizes uses JSON bytes as a proxy for copying. Actual heap use and browser storage latency depend on the host. A zero-step return still restores and copies data.
+
+Use these results to choose a sampling interval and retention window for a particular painting. All three policies replay from the epoch for the older rewind. Measure the host's actual scrub distances and state sizes before adding another cache.
+
+Untimed checks cover the default limit and 721-step recovery in the [year example](#dense-replay), a 05:00 UTC boundary, overlapping three-minute windows and Detroit's 23- and 25-hour days. Independent plans can reproduce local departures, but shared counts, cooldowns or unfinished work require continuity across boundaries.
 
 ## Town benchmark
 

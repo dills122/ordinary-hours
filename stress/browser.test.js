@@ -43,6 +43,51 @@ async function visit(page, key = 'garden', mode = 'persistent') {
   }, { key, mode, instant })
 }
 
+test('a bad animation clock cannot set the first visit or replace a valid save', async t => {
+  const browser = await engine.launch(launchOptions)
+  t.after(() => browser.close())
+  const page = await tab(await route(await browser.newContext()))
+  const result = await page.evaluate(async () => {
+    const { openWorld } = await import('/src/index.js')
+    let time = 0.5
+    const options = {
+      seed: 'Porch', clock: () => time,
+      checkpoints: { key: 'porch', revision: '1', interval: 1 },
+      rules: { lamp: { at: 1 } }
+    }
+    async function reject(read) {
+      try { await read() } catch (e) {
+        if (e instanceof RangeError && /integer milliseconds/.test(e.message)) return
+        throw e
+      }
+      throw new Error('Accepted fractional time')
+    }
+    await reject(() => openWorld(options))
+    time = -10
+    const world = await openWorld(options)
+    const frame = world.at()
+    if (!await world.flush()) throw new Error('Expected IndexedDB')
+    let writes = 0
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (...args) { writes++; return put.apply(this, args) }
+    try {
+      time = 1.5
+      await reject(() => world.at())
+      await reject(() => world.atAsync(1.5))
+      await world.flush()
+    } finally { IDBObjectStore.prototype.put = put }
+    const next = world.next('lamp', { within: 1 }).start
+    time = 100
+    const reopened = await openWorld(options)
+    const first = await new Promise(resolve => requestAnimationFrame(resolve))
+    const stamp = await new Promise(resolve => requestAnimationFrame(resolve))
+    const elapsed = Math.floor(stamp - first)
+    const resumed = reopened.at(reopened.epoch + elapsed)
+    return { writes, next, first: frame.time, origin: resumed.time - elapsed }
+  })
+  assert.deepEqual(result, { writes: 0, next: -9, first: -10, origin: -10 })
+})
+
 test('successful and failed inspections leave the last persisted world alone', async t => {
   const browser = await engine.launch(launchOptions)
   t.after(() => browser.close())

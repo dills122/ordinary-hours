@@ -37,11 +37,11 @@ export function playback(config, sample, options, checkpoint, storage, deeds) {
     return cache
   }
 
-  function checkTime(time) {
+  function checkTime(time, field) {
     if (journal.base && Number.isSafeInteger(time) && time < journal.base.time) {
       throw new RangeError('Cannot read before the migration boundary')
     }
-    return clock(time)
+    return clock(time, field)
   }
 
   function select(time, history = false, isolated = false) {
@@ -120,9 +120,9 @@ export function playback(config, sample, options, checkpoint, storage, deeds) {
 
   function checkRange(from, to) {
     if (writing) throw new Error('World is busy')
-    checkTime(from)
-    if (!Number.isSafeInteger(to) || to < from) throw new RangeError('to must be an integer of at least ' + from)
-    clock(to)
+    checkTime(from, 'from')
+    clock(to, 'to')
+    if (to < from) throw new RangeError('to cannot precede from (' + from + ' milliseconds)')
   }
 
   function history(from, to) {
@@ -179,7 +179,7 @@ export function playback(config, sample, options, checkpoint, storage, deeds) {
     }
     if (!live || busy || writing) throw new Error('A completed read is required before forecasting')
     const target = lastTime + within
-    clock(target)
+    clock(target, 'forecast time')
     if (!within) return null
     function matches(event) {
       if (event.type !== type) return false
