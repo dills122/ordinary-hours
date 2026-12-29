@@ -1,137 +1,93 @@
 # Ordinary Hours
 
-**A small JavaScript engine for worlds that carry on while you're away.** A café fills up, a shop closes, a watchman makes his rounds. Ask what is happening at a particular time and draw the answer in your own style.
+**A small JavaScript library for worlds that carry on while you’re away.** A ferry crosses the harbour, fog rolls in and the next sailing stays in port.
 
-**[Play Little Harbour →](https://dills122.github.io/ordinary-hours/)** · The official Ordinary Hours playground · [Source and offline build](https://github.com/dills122/ordinary-hours/blob/main/examples/harbour/README.md)
+Write the rules for your game or living artwork, then ask `world.at(time)` what to draw. Rewind or reload with the same seed, start time and rules to see the same scene. Nothing needs to run while the page is closed.
 
-[![Open Little Harbour. A ferry crosses the water at sunset between a lighthouse and a village.](https://dills122.github.io/ordinary-hours/sunset.png)](https://dills122.github.io/ordinary-hours/)
+**[Play Little Harbour →](https://dills122.github.io/ordinary-hours/)** · Official playground · [Source and offline build](https://github.com/dills122/ordinary-hours/blob/main/examples/harbour/README.md)
 
-Try the striped **06:00** ferry on the timeline. Open **Inspect state → Decisions** to see why it stayed in port. Set **Fog** to **Clear** and jump to **09:00**. The ferry now leaves from the opposite shore.
+[![Play Little Harbour. A ferry crosses the water at sunset between a lighthouse and a village.](https://dills122.github.io/ordinary-hours/sunset.png)](https://dills122.github.io/ordinary-hours/)
 
-Pass a seed, a starting time and a few rules. Jump to any later instant, rewind or reload and get the same picture. The engine has no runtime dependencies. It runs in modern browsers and Node 20.11+.
+Select the striped **06:00** ferry on the timeline. Open **Inspect state → Decisions** to see why it stayed in port. Close the panel, set **Fog** to **Clear** and jump to **09:00**. The ferry now leaves from the opposite shore.
 
-[First painting](#first-painting) · [API reference](docs/api.md) · [JavaScript and TypeScript cookbook](docs/cookbook.md) · [Troubleshooting](docs/troubleshooting.md)
+[Quick start](#install-ordinary-hours) · [API reference](docs/api.md) · [Cookbook](docs/cookbook.md) · [Troubleshooting](docs/troubleshooting.md)
 
 ## Install Ordinary Hours
 
-**Use RC1 for the examples below.** During the trial, a plain `npm install ordinary-hours` still gives new projects alpha.4. Pin RC1 in a new project or a copy of your painting and keep the lockfile.
+Choose one way to try the first example. Both use **1.0.0-rc.1**, the first release candidate.
+
+**With npm** · Use Node.js 20.11+ or a browser project with a bundler. The package includes TypeScript declarations and has no runtime dependencies. Pin RC1 because a plain install still gets alpha.4.
 
 ```sh
 npm install --save-exact ordinary-hours@1.0.0-rc.1
-npm ls ordinary-hours --depth=0
 ```
 
-**For offline use**, download the [1.0.0-rc.1 jam kit](https://github.com/dills122/ordinary-hours/releases/download/v1.0.0-rc.1/ordinary-hours-jam-kit-v1.0.0-rc.1.zip). Unzip it, open `index.html` and edit `world.js`.
-
-Keep the [offline guide](https://github.com/dills122/ordinary-hours/blob/main/jam/README.md) beside the RC1 files for a handoff example and storage tips. Give a new painting its own checkpoint key. Two copies opened in the same browser can share a seed even from different folders.
-
-**Already have a painting?** Leave the original jam edition pinned. Follow the [alpha and RC upgrade checklist](https://github.com/dills122/ordinary-hours/blob/main/docs/upgrading.md#from-alpha-to-10) to test a copy with existing seeds and saves.
+**With just a browser** · [Download the offline starter kit](https://github.com/dills122/ordinary-hours/releases/download/v1.0.0-rc.1/ordinary-hours-jam-kit-v1.0.0-rc.1.zip), unzip it and open `index.html`. Edit `world.js` and reload to see your changes. The [kit guide](https://github.com/dills122/ordinary-hours/blob/main/jam/README.md) explains the files and how to save a visit.
 
 ### First painting
 
-After installing the package, save this as `ferry.mjs` and run `node ferry.mjs`. In a copy of the offline kit, replace `world.js` with the same code, changing the import to `const { createWorld, HOUR } = OrdinaryHours`. Open `index.html` to see the result in the starter's data panel.
+Let’s give a ferry one crossing a day, from 11:00 to 13:00. How far across is it at noon?
+
+- **Node.js** — Save this as `ferry.mjs` and run `node ferry.mjs`.
+- **Offline kit** — Replace `world.js` with this example. Change the import line to `const { createWorld, HOUR } = OrdinaryHours` and reload `index.html`.
 
 ```js
 import { createWorld, HOUR } from 'ordinary-hours'
 
 const harbour = createWorld({
-  seed: 'Pier', epoch: 0,
+  seed: 'Pier',
+  epoch: 0,
   initial: ({ pick }) => ({ hull: pick('paint', ['blue', 'green', 'red']) }),
   rules: { ferry: { at: 11 * HOUR, duration: 2 * HOUR } },
   signals: ({ dayProgress }) => ({ daylight: dayProgress >= 0.25 && dayProgress < 0.75 })
 })
 
 const { state, active, signals } = harbour.at(12 * HOUR)
-const sky = signals.daylight ? 'Day' : 'Night'
 const boat = active.find(event => event.type === 'ferry')
+const sky = signals.daylight ? 'Day' : 'Night'
 const scene = boat ? `${sky} · ${state.hull} ferry ${Math.round(boat.progress * 100)}% across` : sky
-console.log(scene) // Day · blue ferry 50% across
+
+console.log(scene)
 const panel = typeof document === 'undefined' ? null : document.getElementById('data')
 if (panel) panel.textContent = scene
 ```
 
-Reload at the same noon to get the same hull and position. Try `13 * HOUR` and the crossing has finished. In a canvas renderer, fill the sky from `signals.daylight`, set the hull color from `state.hull` and draw the boat at `boat.progress * canvas.width` while it's active.
+You should see **`Day · blue ferry 50% across`**. The seed (`'Pier'`) makes the hull color repeatable. With `epoch: 0`, the first day starts at zero and noon is `12 * HOUR`.
 
-### Where to go next
+Change the lookup to `harbour.at(11.5 * HOUR)` and run it again for **25%**. At `13 * HOUR` the ferry has arrived, so you’ll see just **`Day`**. Rewind to noon and the same blue ferry is halfway across again.
 
-| What are you making? | Start here | Earliest compatible runtime |
-| --- | --- | --- |
-| A first painting | [Draw one seeded frame](#first-painting) with `createWorld` and `at`. | alpha.1 |
-| A world visitors return to | [Choose what to remember](#choose-how-a-visitor-returns) and [try a reload](#try-a-reload). | alpha.1 for seeds, alpha.2 for checkpoints, alpha.3 for host history |
-| An interactive town | [Share a rule across residents](#share-a-rule-across-a-town), record a choice and forecast the next visit. | alpha.7 |
-
-The examples use the Ordinary Hours name from alpha.4 onward. [Earlier kits](#existing-jam-release--living-timeline) use `LivingTimeline`.
-
-**TypeScript** declarations ship with the package. [Record a typed choice](docs/cookbook.md#record-a-choice-in-typescript), [type a reusable definition](docs/cookbook.md#type-a-reusable-world-definition) or try the [typed café](#choose-a-stay-and-forecast-one-residents-visit).
+To draw the crossing on a canvas, use `state.hull` for the color and `boat.progress * canvas.width` for the ferry’s horizontal position while it’s active.
 
 ### Which call answers my question?
 
-Use **integer milliseconds** for world time. Here `epoch: 0` makes noon `12 * HOUR`. With a calendar epoch, ask for `harbour.epoch + 12 * HOUR` instead. Calling `at()` without a time reads the clock, which defaults to `Date.now()`.
-
-| Question | Call | Result in the ferry example |
+| Question | Method | In this example |
 | --- | --- | --- |
-| What's visible at noon? | `harbour.at(12 * HOUR).active` | One crossing, halfway across. |
-| What started between noon and 1 pm? | `harbour.events(12 * HOUR, 13 * HOUR)` | An empty array. The ferry left at 11. |
-| When is the next ferry after noon? | After sampling noon, call `harbour.next('ferry', { within: 24 * HOUR })` | Tomorrow at 11. The forecast leaves the live frame at noon. |
-| Why did a rule skip a start? | `harbour.trace(11 * HOUR, 12 * HOUR).entries` | Here the start was accepted. For a conditional rule, check its outcome. |
+| What’s happening now? | `at(time)` | At noon the ferry is halfway across. |
+| What started in this interval? | `events(from, to)` | Nothing starts between noon and 13:00. The ferry left at 11:00. |
+| When does it happen again? | `next(type, { within })` | After sampling noon, look ahead 24 hours to find tomorrow’s 11:00 ferry. |
+| Why did it happen or get skipped? | `trace(from, to)` | The 11:00 start was accepted. In Little Harbour, fog can block it. |
 
-For your own daily simulation, [`createHistory`](#keep-a-bounded-history-for-a-host-simulation) has a different unit. `history.at(2)` reads **day 2**. `harbour.at(2)` reads **2 milliseconds** after time zero.
+Times are **integer milliseconds**. A rule’s `at` is an offset from the start of each day. The argument to `world.at(time)` is an absolute time. For a calendar start, use `harbour.at(harbour.epoch + 12 * HOUR)`. Calling `at()` without a time uses the world’s clock, which defaults to `Date.now()`.
 
-For a browser without a build step, copy `dist/ordinary-hours.global.js` and use `OrdinaryHours`. The browser module is `dist/ordinary-hours.js`. See [schedule helpers](#optional-schedule-helpers) for overnight shifts and [changes](CHANGELOG.md) for compatibility.
+## Where to go next
 
-### Check your version
+- **Draw a scene** with [a scheduled crossing](docs/cookbook.md#schedule-a-crossing) or explore [the playground’s rules](https://github.com/dills122/ordinary-hours/blob/main/examples/harbour/world.js).
+- **Remember a visitor** by [choosing what to save](docs/api.md#choose-what-to-remember) or [reloading a game](docs/cookbook.md#reload-a-game-from-a-manual-save).
+- **Add interaction** with [a typed player choice](docs/cookbook.md#record-a-choice-in-typescript) or [a reusable TypeScript definition](docs/cookbook.md#type-a-reusable-world-definition).
+- **Upgrade an existing painting** with the [upgrade and rollback checklist](https://github.com/dills122/ordinary-hours/blob/main/docs/upgrading.md#from-alpha-to-10). Keep the original jam edition pinned.
 
-The default install follows `latest`. Previews use `next`. Both tags can move. Check npm before choosing a version.
+## In-depth guides
 
-```sh
-npm view ordinary-hours dist-tags --json
-```
-
-**Once 1.0.0 is published**, pin it with `npm install --save-exact ordinary-hours@1.0.0` or get `ordinary-hours-jam-kit-v1.0.0.zip` from [Releases](https://github.com/dills122/ordinary-hours/releases). Check the version with `npm ls ordinary-hours --depth=0` or read the banner in your downloaded script.
-
-The [alpha.9 kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.9/ordinary-hours-jam-kit-v0.3.0-alpha.9.zip), [alpha.8 kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.8/ordinary-hours-jam-kit-v0.3.0-alpha.8.zip) and [earlier kits](https://github.com/dills122/ordinary-hours/releases) remain available.
-
-## Existing jam release · Living Timeline
-
-**[Download the jam kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.3/living-timeline-jam-kit-v0.3.0-alpha.3.zip)** · [Prerelease](https://github.com/dills122/ordinary-hours/releases/tag/v0.3.0-alpha.3) · [MIT license](LICENSE)
-
-Unzip the kit, open `index.html` and edit `world.js`. The observatory starter displays live data. Replace `draw(frame)` with your own rendering code. The classic script exposes `LivingTimeline` without a bundler or a network connection. For reliable return visits, serve your piece from a stable origin. File URLs can behave differently across browsers.
-
-For a project with a package manager, install the pinned GitHub asset.
-
-```sh
-npm install https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.3/living-timeline-0.3.0-alpha.3.tgz
-```
-
-**Already in the jam?** Stay pinned to your current kit until you need a helper. For unchanged rules, alpha.9 preserves the synchronous API, seed keys, event IDs, random draws, alpha.2 world checkpoints and alpha.3 host histories. To test a runtime upgrade, keep your own `world.js`, seed, epoch, day length and rules. Swap just the script or package.
-
-The new kit includes both filename sets. Load one classic script. Both `OrdinaryHours` and `LivingTimeline` point to the same API. Keep your existing site origin and storage keys. For npm projects, update imports to `ordinary-hours` or keep old imports with `npm install --save-exact living-timeline@npm:ordinary-hours@0.3.0-alpha.9`.
-
-## Try the source
-
-In a source checkout, the demos and core tests below run with Node 20.11+ and no install step.
-
-```sh
-npm run demo
-node examples/inspect.js garden Flint now
-node examples/inspect.js relay South 2026-01-01T00:34:00Z
-node examples/inspect.js garden Flint 2026-01-04T22:00:00Z --trace 48
-npm test
-```
-
-For the full suite, run `npm ci` and `npx playwright install chromium` before `npm run check`. See [testing](TESTING.md). For an existing painting, follow the [upgrade and rollback checklist](https://github.com/dills122/ordinary-hours/blob/main/docs/upgrading.md) and [compare versions](https://github.com/dills122/ordinary-hours/blob/main/docs/compatibility.md) before switching.
-
-Read the [1.x compatibility policy](https://github.com/dills122/ordinary-hours/blob/main/docs/compatibility-policy.md) for the replay, save and API guarantees. See the [authoring review](https://github.com/dills122/ordinary-hours/blob/main/docs/authoring-review.md), [report a bug](https://github.com/dills122/ordinary-hours/blob/main/CONTRIBUTING.md#report-a-bug) or [contribute a change](https://github.com/dills122/ordinary-hours/blob/main/CONTRIBUTING.md#submit-a-change).
-
-Starting with alpha.9, the npm package includes a [typed comparison helper for Node](https://github.com/dills122/ordinary-hours/blob/main/docs/compatibility.md#compare-two-packages-in-a-separate-project). Import `compare` from `ordinary-hours/testing` to check the objects your painting draws, including after a save and reload.
-
-Copy `src/` into a project and import `src/index.js` as an ES module. It uses standard JavaScript and `structuredClone`. TypeScript declarations are included. The demo command uses Node APIs.
+<details>
+<summary>Remember a seed or resume a browser visit</summary>
 
 ## Choose how a visitor returns
 
 [Choose an API](docs/api.md#choose-what-to-remember) or [reload a game from a manual save](docs/cookbook.md#reload-a-game-from-a-manual-save).
 
 In a browser, use `openSeed` to remember just a seed when replay from a known epoch is cheap. For a personal starting date or a costly catch-up, [resume with checkpoints](#resume-a-long-running-painting) using `openWorld`. It can remember a seed for you. Both helpers require a browser window.
+
+Give each painting its own storage key. Two copies opened in the same browser can share a seed even from different folders.
 
 In Node or a browser, use `createWorld` with an explicit `epoch` and optional [manual saves](#ship-a-checkpoint-with-a-shared-piece). If your own code already simulates each day, [keep its model and recent daily records](#keep-a-bounded-history-for-a-host-simulation) with `createHistory`.
 
@@ -189,6 +145,11 @@ visitHarbour().catch(console.error)
 On a fresh visit expect **Departures · 1**. After **Saved** appears, reload immediately and check that the seed and count match. If storage is unavailable, the page still runs and shows **Page memory only**. A reload can start a fresh world.
 
 Keep the origin and key stable. Change the revision when the rules change. For player progress, keep the original save and [migrate it](#upgrade-an-existing-save) deliberately. Only [restore checkpoints](#check-a-saved-world) from a trusted source.
+
+</details>
+
+<details>
+<summary>Write rules, read a snapshot and diagnose a missing event</summary>
 
 ## Write a world
 
@@ -258,6 +219,11 @@ console.table(report.entries.filter(e => e.type === 'rain'))
 `trace(from, to)` samples `active` at `from` and lists decisions in `[from, to)`. A timed start exactly at `from` belongs to both. An instant event appears only in `entries`. Each row has `time`, `type`, `id` and `outcome`. The outcome is `accepted` or the first failed check in evaluation order (`cooldown`, `chance`, `keyedCooldown`, `when`). Canceled attempts never reach selection.
 
 The default `limit` is 100 entries. Set a positive integer to change it. If `truncated` is true, narrow the interval or raise the limit. The replay still covers the interval and shares one `maxSteps` budget across catch-up and inspection. A checkpoint strictly before `from` can reduce the work. Callbacks run on a private replay, so keep them deterministic and free of external effects. Inspection leaves the live world and storage alone.
+
+</details>
+
+<details>
+<summary>Control time, record player actions and migrate saves</summary>
 
 ## Run on a game clock
 
@@ -385,6 +351,11 @@ The returned checkpoint pins the state **after** the saved instant. Earlier read
 
 Existing definitions without actions or migrations continue writing the original checkpoint bytes. Extended game saves use a separate browser cache and require alpha.6 or newer. Definitions with keyed cooldowns require alpha.7.
 
+</details>
+
+<details>
+<summary>Schedule a town and forecast one resident’s next visit</summary>
+
 ## Share a rule across a town
 
 Each resident can visit once every two days. May is away on day zero. The player brings her home the next morning, while the other residents are still on cooldown. Run this as an ES module with alpha.7 or newer.
@@ -466,6 +437,11 @@ Explicit types alone do not initialize a world. The 1.0 declarations require `in
 - State and signals usually follow from `initial` and `signals`. Use `createWorld<State, Signals, Data>` or `openWorld<State, Signals, Data>` for a planned payload, as above. If a rule builds its payload, a return type such as `data({ pick }): Guest` can supply it instead. Unspecified payloads default to `unknown`. Check for `null` on events and for `undefined` on unsupplied scheduled data.
 - Standalone callbacks can import `DurationContext<Cafe, Guest>`, `NextOptions<Guest>` and `WorldEvent<Guest>` as types. The package supports strict NodeNext and bundler projects without separate type packages.
 - For a built offline ES module, keep `ordinary-hours.d.ts` beside `ordinary-hours.js`. For the classic script, include the matching `ordinary-hours.global.d.ts` and `ordinary-hours.d.ts` in your TypeScript project to type `OrdinaryHours`. Use the two `living-timeline` declaration files for `LivingTimeline`. A normal npm import adds no globals.
+
+</details>
+
+<details>
+<summary>Chain activities, keep event IDs stable and use schedule helpers</summary>
 
 ## Define the timeline
 
@@ -587,6 +563,11 @@ Only `plan`, `start` and `end` should change state or schedule work. Both event 
 
 Keep all callbacks synchronous and deterministic. Avoid reading the system clock, calling `Math.random()`, performing I/O or mutating external variables inside them. Store consequences in `state`. Replay can call these functions many times.
 
+</details>
+
+<details>
+<summary>Manage long absences, checkpoints, daily history and replay cost</summary>
+
 ## Resume a long-running painting
 
 For a **new personal painting**, `openWorld` can remember the visitor's seed, start time and recent checkpoints in IndexedDB. Give the first visit a small amount of history using `backstory` in milliseconds. The default is zero. Later visits use the original start time for that key and seed.
@@ -704,3 +685,66 @@ The engine rebuilds history from rules and recorded inputs. Use a migration to p
 See [both example definitions](examples/worlds.js) for a rain-driven garden and a relay with a six-hour orbital schedule.
 
 See [TESTING.md](TESTING.md) for randomized checks, browser tests, long runs and failure replay.
+
+</details>
+
+<details>
+<summary>Check your version and find older Living Timeline kits</summary>
+
+### Check your version
+
+The default install follows `latest`. Previews use `next`. Both tags can move. Check npm before choosing a version.
+
+```sh
+npm view ordinary-hours dist-tags --json
+```
+
+**Once 1.0.0 is published**, pin it with `npm install --save-exact ordinary-hours@1.0.0` or get `ordinary-hours-jam-kit-v1.0.0.zip` from [Releases](https://github.com/dills122/ordinary-hours/releases). Check the version with `npm ls ordinary-hours --depth=0` or read the banner in your downloaded script.
+
+The [alpha.9 kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.9/ordinary-hours-jam-kit-v0.3.0-alpha.9.zip), [alpha.8 kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.8/ordinary-hours-jam-kit-v0.3.0-alpha.8.zip) and [earlier kits](https://github.com/dills122/ordinary-hours/releases) remain available.
+
+## Existing jam release · Living Timeline
+
+**[Download the jam kit](https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.3/living-timeline-jam-kit-v0.3.0-alpha.3.zip)** · [Prerelease](https://github.com/dills122/ordinary-hours/releases/tag/v0.3.0-alpha.3) · [MIT license](LICENSE)
+
+Unzip the kit, open `index.html` and edit `world.js`. The observatory starter displays live data. Replace `draw(frame)` with your own rendering code. The classic script exposes `LivingTimeline` without a bundler or a network connection. For reliable return visits, serve your piece from a stable origin. File URLs can behave differently across browsers.
+
+For a project with a package manager, install the pinned GitHub asset.
+
+```sh
+npm install https://github.com/dills122/ordinary-hours/releases/download/v0.3.0-alpha.3/living-timeline-0.3.0-alpha.3.tgz
+```
+
+**Already in the jam?** Stay pinned to your current kit until you need a helper. For unchanged rules, alpha.9 preserves the synchronous API, seed keys, event IDs, random draws, alpha.2 world checkpoints and alpha.3 host histories. To test a runtime upgrade, keep your own `world.js`, seed, epoch, day length and rules. Swap just the script or package.
+
+The new kit includes both filename sets. Load one classic script. Both `OrdinaryHours` and `LivingTimeline` point to the same API. Keep your existing site origin and storage keys. For npm projects, update imports to `ordinary-hours` or keep old imports with `npm install --save-exact living-timeline@npm:ordinary-hours@0.3.0-alpha.9`.
+
+</details>
+
+## Try the source
+
+With Node.js 20.11+ in a source checkout, run the terminal demo and core tests without installing dependencies.
+
+```sh
+npm run demo
+npm test
+```
+
+To build Little Harbour locally, run `npm ci` and `npm run demo:harbour`, then open `dist/little-harbour.html`. For the full test suite, install Chromium with `npx playwright install chromium` after `npm ci`, then run `npm run check`.
+
+<details>
+<summary>Inspect other worlds and compare engine versions</summary>
+
+```sh
+node examples/inspect.js garden Flint now
+node examples/inspect.js relay South 2026-01-01T00:34:00Z
+node examples/inspect.js garden Flint 2026-01-04T22:00:00Z --trace 48
+```
+
+See the [garden and relay definitions](examples/worlds.js). To use the source directly, copy `src/` into your project and import `src/index.js` as an ES module.
+
+Starting with alpha.9, import `compare` from `ordinary-hours/testing` in Node to [check two versions](https://github.com/dills122/ordinary-hours/blob/main/docs/compatibility.md#compare-two-packages-in-a-separate-project), including after a save and reload. See the [compatibility policy](https://github.com/dills122/ordinary-hours/blob/main/docs/compatibility-policy.md) and [authoring review](https://github.com/dills122/ordinary-hours/blob/main/docs/authoring-review.md) for the reasoning behind the API.
+
+</details>
+
+[Contributing](https://github.com/dills122/ordinary-hours/blob/main/CONTRIBUTING.md) · [Testing](TESTING.md) · [Report a bug](https://github.com/dills122/ordinary-hours/blob/main/CONTRIBUTING.md#report-a-bug) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
