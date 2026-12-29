@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { createWorld as old } from 'ordinary-hours-alpha6'
-import { createWorld } from '../src/index.js'
+import { createWorld, DAY, HOUR } from '../src/index.js'
 import { check, names } from './check.js'
 
 const key = fc.oneof(names, fc.integer({ min: -3, max: 3 }),
@@ -12,6 +12,26 @@ const attempts = fc.array(fc.record({
   type: fc.constantFrom('visit', 'send'), save: fc.boolean()
 }), { minLength: 3, maxLength: 55 })
 const copy = x => JSON.parse(JSON.stringify(x))
+
+test('alpha.6 shared timers retain their save format and can migrate to per-resident timers', () => {
+  const options = {
+    seed: 's', epoch: 0, checkpoints: { key: 'visits', revision: '1', keep: 1 },
+    plan({ after }) { for (const who of ['May', 'Otto', 'Len']) after('visit', 9 * HOUR, { who }) },
+    rules: { visit: { duration: 2 * DAY, cooldown: 2 * DAY } }
+  }
+  const ordinary = createWorld(options), reference = old(options)
+  assert.deepEqual(ordinary.at(DAY), reference.at(DAY))
+  assert.deepEqual(ordinary.save(), reference.save())
+  const legacy = old({ ...options, plan: undefined, rules: { visit: { cooldown: 10 } } })
+  legacy.record('visit', { who: 'Otto' }, 1)
+  const perPerson = createWorld({ ...options, plan: undefined,
+    checkpoints: { ...options.checkpoints, revision: '2' },
+    rules: { visit: { cooldown: { every: 2 * DAY, by: ({ data }) => data.who } } }
+  })
+  perPerson.migrate(legacy.save(), { from: '1' })
+  perPerson.record('visit', { who: 'May' }, 2)
+  assert.equal(perPerson.events(2, 3).length, 1)
+})
 
 test('keyed cooldowns match independent resident clocks through deeds, rewinds, saves and changes of interval', () => {
   check(fc.property(names, attempts, fc.integer({ min: 1, max: 20 }),
