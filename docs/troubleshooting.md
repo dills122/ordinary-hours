@@ -6,7 +6,7 @@
 
 | Symptom | Check and recover |
 | --- | --- |
-| An import or method is missing | Check `npm ls ordinary-hours --depth=0` against the [example's version](../README.md#install-ordinary-hours). Use `.mjs` for a Node ES module. The separate helpers import requires a build newer than alpha.9. |
+| An import or method is missing | Check `npm ls ordinary-hours --depth=0` against the [example's version](../README.md#install-ordinary-hours). Use `.mjs` for a Node ES module. The separate helpers import requires 1.0.0-rc.1 or later. |
 | `OrdinaryHours` is undefined | In the offline kit, load `ordinary-hours.global.js` before `world.js`. Use `const { createWorld } = OrdinaryHours` in a classic script. The ES module uses imports instead. |
 | A browser helper fails in Node | Use `createWorld` with an explicit epoch and [manual checkpoints](cookbook.md#reload-a-game-from-a-manual-save). Run `openSeed` and `openWorld` in a browser window. |
 | A time throws `RangeError` | Check `Number.isSafeInteger(time)`, the epoch and any migration boundary. Convert seconds to milliseconds first, for example `Math.floor(seconds * 1000)`. Keep the result and elapsed span in the safe integer range. |

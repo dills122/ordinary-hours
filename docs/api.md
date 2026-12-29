@@ -73,4 +73,4 @@ Call `save()` after a completed day and `restore(point)` before the first read o
 ## Separate imports
 
 - `ordinary-hours/testing` provides [`compare`](../tools/compare.d.mts) for Node upgrade checks from alpha.9. See the [comparison guide](https://github.com/dills122/ordinary-hours/blob/main/docs/compatibility.md).
-- `ordinary-hours/helpers` adds [`worldTime({ epoch, speed }, now)`](../README.md#run-a-painting-at-a-fixed-speed) after alpha.9. It converts explicit wall time at a fixed positive rate. On alpha.9 use `epoch + Math.floor((now - epoch) * speed)` with validated inputs.
+- `ordinary-hours/helpers` adds [`worldTime({ epoch, speed }, now)`](../README.md#run-a-painting-at-a-fixed-speed) in 1.0.0-rc.1. It converts explicit wall time at a fixed positive rate. On alpha.9 use `epoch + Math.floor((now - epoch) * speed)` with validated inputs.

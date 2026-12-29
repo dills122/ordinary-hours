@@ -19,8 +19,8 @@ npm ci
 npx playwright install chromium
 npm run check
 npm pack
-npm run test:archive -- ./ordinary-hours-0.3.0-alpha.9.tgz
-npm publish ./ordinary-hours-0.3.0-alpha.9.tgz --dry-run --ignore-scripts --tag next --access public
+npm run test:archive -- ./ordinary-hours-1.0.0-rc.1.tgz
+npm publish ./ordinary-hours-1.0.0-rc.1.tgz --dry-run --ignore-scripts --tag next --access public
 ```
 
 After the release commit reaches the tip of `main`, run **Release Ordinary Hours** on `main`. Confirm `verify`, `prepare` and `rehearse` all passed. A run with skipped checks does not count. The workflow checks the package, release notes and registry, installs the exact tarball in an isolated TypeScript project, builds the offline kit from it, and checks all digests. For a new version it also runs [npm's dry run](https://docs.npmjs.com/cli/v11/commands/npm-publish/). Manual runs have read-only permissions and cannot upload to npm or create a GitHub release.
@@ -55,13 +55,13 @@ Pushing the matching version tag authorizes publication. For example, after chec
 ```sh
 git switch main
 git pull --ff-only origin main
-git tag -a v0.3.0-alpha.9 -m "Ordinary Hours v0.3.0-alpha.9"
-git push origin refs/tags/v0.3.0-alpha.9
+git tag -a v1.0.0-rc.1 -m "Ordinary Hours v1.0.0-rc.1"
+git push origin refs/tags/v1.0.0-rc.1
 ```
 
 [release.yml](.github/workflows/release.yml) requires a matching tag and the tip of main. Prereleases use `next` and a GitHub prerelease. Stable versions use `latest`. Only the npm upload job gets `id-token: write`. It verifies the archive and publishes without checking out the repository or installing dependencies. A read-only job confirms the SHA-512 integrity from npm. Only then does a separate GitHub job attach the same archive, browser builds, declarations, jam ZIP and checksums with the changelog entry.
 
-Check `npm view ordinary-hours@0.3.0-alpha.9 version dist.integrity dist.attestations` with the intended version. Confirm the intended channel points to that version and the other tag is unchanged. In a fresh project, run the README's pinned install and first painting. Download the linked kit and verify it against `SHA256SUMS`.
+Check `npm view ordinary-hours@1.0.0-rc.1 version dist.integrity dist.attestations` with the intended version. Confirm the intended channel points to that version and the other tag is unchanged. In a fresh project, run the README's pinned install and first painting. Download the linked kit and verify it against `SHA256SUMS`.
 
 If npm has not propagated yet, wait and rerun failed jobs. A digest mismatch is a hard stop. Investigate before assigning a fresh version. Never replace a published version or move an existing tag.
 
