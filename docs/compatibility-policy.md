@@ -42,4 +42,6 @@ New 1.x readers must accept compatible saves from earlier 1.x versions. Keep the
 
 ## Before shipping
 
+Compare the checkout and installed archive with the [versioned JavaScript and TypeScript baseline](../api/1.x.md). Follow the [API review and migration steps](public-api.md) for an intentional change.
+
 Run the [fixed midnight fixture](../test/compatibility-policy.test.js) and [generated upgrade and rollback model](../stress/compatibility-machine.test.js). The model exchanges JSON world checkpoints and structured-cloned daily histories between alpha.9 and the checkout while a separate alpha.9 instance plays uninterrupted. Also run the [package and browser checks](../TESTING.md) and [compare the actual painting](compatibility.md#check-what-the-visitor-sees). Empty event logs alone cannot verify a host-rendered scene.
