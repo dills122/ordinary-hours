@@ -170,19 +170,32 @@ export function playback(config, sample, options, checkpoint, storage, deeds) {
     } finally { readers-- }
   }
 
-  function next(type, { within } = {}) {
+  function next(type, { within, where } = {}) {
     if (!config.rules.has(type)) throw new Error('Unknown rule ' + type)
     integer(within, 'within', 0)
+    if (where !== undefined) {
+      if (typeof where !== 'function') throw new TypeError('where must be a function')
+      if (Object.prototype.toString.call(where) === '[object AsyncFunction]') throw new TypeError('where must be synchronous')
+    }
     if (!live || busy || writing) throw new Error('A completed read is required before forecasting')
     const target = lastTime + within
     clock(target)
     if (!within) return null
+    function matches(event) {
+      if (event.type !== type) return false
+      if (where === undefined) return true
+      // A skipped event may still be active or waiting for its end hook.
+      const result = where(structuredClone(event))
+      if (typeof result === 'boolean') return result
+      if (typeof result?.then === 'function') Promise.resolve(result).catch(() => {})
+      throw new TypeError('where must return a boolean synchronously')
+    }
     // All starts at lastTime have run. Branch from that exact cursor even
     // without checkpoints, and never publish or save the speculative branch.
     const future = cursor(config, live.capture())
     readers++
     try {
-      return future.advance(target, { findType: type }).event ?? null
+      return future.advance(target, { matches }).event ?? null
     } finally { readers-- }
   }
 
