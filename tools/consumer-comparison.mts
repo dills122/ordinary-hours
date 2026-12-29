@@ -46,6 +46,10 @@ compare(before, after, {
   }
 })
 if (false) {
+  // @ts-expect-error a typed comparison cannot assume absent initial state
+  compare<{ count: number }, {}, unknown>(before, after, { world: { seed, epoch: 0 }, times })
+  // @ts-expect-error a typed comparison cannot assume absent signals
+  compare<{}, { open: boolean }, unknown>(before, after, { world: { seed, epoch: 0 }, times })
   // @ts-expect-error comparison worlds require a stable seed
   compare(before, after, { world: { epoch: 0 }, times })
   // @ts-expect-error world comparisons require timestamps
