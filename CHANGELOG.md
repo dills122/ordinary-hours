@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Retrying with a longer action log now saves the new actions even when the sampled time matches the previous browser checkpoint. Conflicting branches still leave the losing tab in memory mode.
+- A blocked seed open falls back to page memory. A blocked clear rejects, and the late connection closes without changing the saved seed.
 - Import the typed `worldTime({ epoch, speed }, now)` helper from `ordinary-hours/helpers` to convert wall time at a fixed rate. The root module and standalone browser bundles keep their existing exports.
 - Overlapping frame reads keep the most recently requested successful frame for forecasts, saves and future inputs. Older reads still return their own results. A later request can intentionally rewind.
 - Cancelling a batched read before publication now rejects with the original abort reason, including one-batch reads, the final progress callback and empty event logs.

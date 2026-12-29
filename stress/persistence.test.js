@@ -19,6 +19,27 @@ const options = {
 }
 const open = extra => engine.openWorld({ ...options, ...extra })
 
+test('flushing a retry at a saved tick writes the entire extended action log', async t => {
+  setup(t)
+  for (const previous of [false, true]) {
+    const spec = { ...options, seed: 'tied-' + previous }
+    const original = await engine.openWorld(spec)
+    if (previous) original.record('lay', 'saved', 5)
+    original.at(5)
+    assert.equal(await original.flush(), true)
+
+    const copy = engine.createWorld({ ...spec, deeds: original.deeds })
+    copy.record('lay', 'retried', 5)
+    const retry = await engine.openWorld({ ...spec, deeds: copy.deeds })
+    assert.deepEqual(retry.at(5), copy.at(5))
+    // No manual save or forward read should be necessary to persist the retry.
+    assert.equal(await retry.flush(), true)
+    const recovered = await engine.openWorld(spec)
+    assert.deepEqual(recovered.deeds, copy.deeds)
+    assert.deepEqual(recovered.at(5), copy.at(5))
+  }
+})
+
 test('a player action persists immediately and a stale tab cannot replace it', async t => {
   setup(t)
   const a = await open(), stale = await open()

@@ -229,6 +229,7 @@ export interface Timeline<S, Signals, D = unknown> extends World<S, Signals, D> 
   /** Validate without installing a checkpoint or changing the cursor. */
   inspectCheckpoint(checkpoint: unknown): CheckpointStatus
   restore(checkpoint: unknown): boolean
+  /** Request a save of the live frame and wait for queued writes. A failed world stays in memory. */
   flush(): Promise<boolean>
 }
 
@@ -276,6 +277,7 @@ export interface DayHistory<S, R> {
   save(): HistoryCheckpoint<S, R>
   restore(point: unknown): boolean
   load(through?: number): Promise<boolean>
+  /** False if storage failed or a newer day already won. A later call can retry. */
   flush(): Promise<boolean>
 }
 export function createHistory<S extends object, R>(options: HistoryOptions<S, R>): DayHistory<S, R>

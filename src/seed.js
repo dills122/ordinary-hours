@@ -14,9 +14,17 @@ function persistent(key, remove) {
     const request = window.indexedDB.open(namespace, 1)
     request.onupgradeneeded = () => request.result.createObjectStore('seeds')
     request.onerror = () => reject(request.error)
+    let blocked = false
+    request.onblocked = () => {
+      blocked = true
+      reject(new Error('Seed storage is blocked'))
+    }
     request.onsuccess = () => {
       const db = request.result
       try {
+        // The caller already fell back or abandoned a clear. A late open
+        // must close without creating or deleting a persistent seed.
+        if (blocked) return
         const tx = db.transaction('seeds', 'readwrite')
         const seeds = tx.objectStore('seeds')
         const read = seeds.get(key)
